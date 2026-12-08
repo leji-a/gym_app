@@ -1,0 +1,4224 @@
+
+##### lib/app.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/app_constants.dart';
+import 'package:gym_app/providers/theme_provider.dart';
+import 'package:gym_app/screens/main_shell.dart';
+import 'package:gym_app/theme/app_theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+class GymApp extends ConsumerWidget {
+  const GymApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(themeSettingsProvider);
+
+    return MaterialApp(
+      title: appName,
+      debugShowCheckedModeBanner: false,
+      // La app está solo en español: se fija el idioma y se cargan las
+      // traducciones de los widgets de Material.
+      locale: const Locale('es'),
+      supportedLocales: const [Locale('es')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: AppTheme.build(accent: settings.accent, mode: settings.mode),
+      home: const MainShell(),
+    );
+  }
+}
+
+##### analysis_options.yaml
+# This file configures the analyzer, which statically analyzes Dart code to
+# check for errors, warnings, and lints.
+#
+# The issues identified by the analyzer are surfaced in the UI of Dart-enabled
+# IDEs (https://dart.dev/tools#ides-and-editors). The analyzer can also be
+# invoked from the command line by running `flutter analyze`.
+
+# The following line activates a set of recommended lints for Flutter apps,
+# packages, and plugins designed to encourage good coding practices.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+
+linter:
+  # The lint rules applied to this project can be customized in the
+  # section below to disable rules from the `package:flutter_lints/flutter.yaml`
+  # included above or to enable additional rules. A list of all available lints
+  # and their documentation is published at https://dart.dev/lints.
+  #
+  # Instead of disabling a lint rule for the entire project in the
+  # section below, it can also be suppressed for a single line of code
+  # or a specific dart file by using the `// ignore: name_of_lint` and
+  # `// ignore_for_file: name_of_lint` syntax on the line or in the file
+  # producing the lint.
+  rules:
+    # avoid_print: false  # Uncomment to disable the `avoid_print` rule
+    # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
+
+# Additional information about this file can be found at
+# https://dart.dev/guides/language/analysis-options
+
+##### android/app/src/main/AndroidManifest.xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:label="Gym App"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>
+
+##### android/app/build.gradle.kts
+plugins {
+    id("com.android.application")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+android {
+    namespace = "com.leji.gym_app"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        applicationId = "com.leji.gym_app"
+        // You can update the following values to match your application needs.
+        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        minSdk = flutter.minSdkVersion
+        targetSdk = flutter.targetSdkVersion
+        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
+        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
+        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
+        // flag during build.
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    buildTypes {
+        release {
+            // TODO: Add your own signing config for the release build.
+            // Signing with the debug keys for now, so `flutter run --release` works.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+##### lib/screens/active_workout_screen.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/haptics.dart';
+import 'package:gym_app/models/enums.dart';
+import 'package:gym_app/models/workout_detail.dart';
+import 'package:gym_app/models/workout_set.dart';
+import 'package:gym_app/providers/workout_providers.dart';
+import 'package:gym_app/widgets/placeholder_view.dart';
+import 'package:gym_app/widgets/run_guarded.dart';
+import 'package:gym_app/widgets/workout_exercise_card.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Pantalla de un entrenamiento en curso. Todo se guarda al instante: no hay
+/// botón de guardar ni de finalizar.
+class ActiveWorkoutScreen extends ConsumerStatefulWidget {
+  const ActiveWorkoutScreen({super.key, required this.workoutId});
+
+  final int workoutId;
+
+  @override
+  ConsumerState<ActiveWorkoutScreen> createState() =>
+      _ActiveWorkoutScreenState();
+}
+
+class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
+  /// Ejercicio desplegado (solo uno a la vez).
+  int? _expandedExerciseId;
+  bool _expansionInitialized = false;
+
+  /// Última serie que el usuario tildó u omitió. La "siguiente" serie se
+  /// busca a partir de ella.
+  int? _anchorSetId;
+
+  WorkoutNotifier get _notifier {
+    return ref.read(workoutProvider(widget.workoutId).notifier);
+  }
+
+  void _run(Future<void> Function() action) {
+    runGuarded(context, action);
+  }
+
+  PendingSet? _currentSet(WorkoutDetail detail) {
+    final anchor = _anchorSetId;
+    return anchor == null
+        ? detail.nextPending
+        : detail.nextPendingAfter(anchor);
+  }
+
+  void _toggleExercise(int exerciseId) {
+    setState(() {
+      _expandedExerciseId = _expandedExerciseId == exerciseId
+          ? null
+          : exerciseId;
+    });
+  }
+
+  void _toggleDone(WorkoutSet set) {
+    final id = set.id!;
+    if (set.status == SetStatus.completed) {
+      setState(() => _anchorSetId = null);
+      _run(() => _notifier.setSetStatus(id, SetStatus.pending));
+    } else {
+      AppHaptics.selection();
+      setState(() => _anchorSetId = id);
+      _run(() => _notifier.setSetStatus(id, SetStatus.completed));
+    }
+  }
+
+  void _skipSet(WorkoutSet set) {
+    final id = set.id!;
+    setState(() => _anchorSetId = id);
+    _run(() => _notifier.setSetStatus(id, SetStatus.skipped));
+  }
+
+  void _reopenSet(WorkoutSet set) {
+    final id = set.id!;
+    setState(() => _anchorSetId = null);
+    _run(() => _notifier.setSetStatus(id, SetStatus.pending));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final workout = ref.watch(workoutProvider(widget.workoutId));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          workout.value?.workout.routineNameSnapshot ?? 'Entrenamiento',
+        ),
+      ),
+      body: workout.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => PlaceholderView(
+          icon: Icons.error_outline,
+          title: 'No se pudo abrir el entrenamiento',
+          message: '$error',
+        ),
+        data: _buildContent,
+      ),
+    );
+  }
+
+  Widget _buildContent(WorkoutDetail detail) {
+    // Al abrir, se despliega el ejercicio con la próxima serie pendiente.
+    if (!_expansionInitialized) {
+      _expansionInitialized = true;
+      _expandedExerciseId = detail.nextPending?.exercise.id;
+    }
+    final currentSetId = _currentSet(detail)?.set.id;
+
+    return ReorderableListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      buildDefaultDragHandles: false,
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: _WorkoutSummaryCard(detail: detail),
+      ),
+      onReorderStart: (_) => AppHaptics.dragStart(),
+      onReorderItem: (oldIndex, newIndex) {
+        _run(() => _notifier.moveExercise(oldIndex, newIndex));
+      },
+      children: [
+        for (var i = 0; i < detail.exercises.length; i++)
+          WorkoutExerciseCard(
+            key: ValueKey(detail.exercises[i].id),
+            detail: detail.exercises[i],
+            index: i,
+            expanded: _expandedExerciseId == detail.exercises[i].id,
+            currentSetId: currentSetId,
+            onToggle: () => _toggleExercise(detail.exercises[i].id),
+            onSetChanged: (set) => _run(() => _notifier.updateSet(set)),
+            onSetToggleDone: _toggleDone,
+            onSetSkip: _skipSet,
+            onSetReopen: _reopenSet,
+            onSetDelete: (set) => _run(() => _notifier.removeSet(set.id!)),
+            onAddSet: () {
+              _run(() => _notifier.addSet(detail.exercises[i].id));
+            },
+            onSkipExercise: () {
+              _run(() => _notifier.skipExercise(detail.exercises[i].id));
+            },
+            onReopenExercise: () {
+              _run(() => _notifier.reopenExercise(detail.exercises[i].id));
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// Estado general de la sesión: en curso o completa, con su progreso.
+class _WorkoutSummaryCard extends StatelessWidget {
+  const _WorkoutSummaryCard({required this.detail});
+
+  final WorkoutDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final total = detail.totalSets;
+    final done = detail.completedSets;
+    final skipped = detail.skippedSets;
+    final complete = detail.isComplete;
+    final allSkipped = total > 0 && detail.pendingSets == 0 && done == 0;
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+
+    final skippedText = skipped == 0
+        ? ''
+        : (skipped == 1 ? ' · 1 omitida' : ' · $skipped omitidas');
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  complete ? Icons.check_circle : Icons.timelapse,
+                  color: complete ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    complete ? 'Entrenamiento completo' : 'En curso',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Entrenamiento #${detail.workout.sequenceNumber} · '
+              '$done de $total series realizadas$skippedText',
+              style: muted,
+            ),
+            if (allSkipped)
+              Text(
+                'Todo quedó omitido: la sesión sigue incompleta.',
+                style: muted,
+              ),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              value: total == 0 ? 0 : (done + skipped) / total,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+##### lib/screens/backup_actions.dart
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/date_format.dart';
+import 'package:gym_app/providers/backup_providers.dart';
+import 'package:gym_app/providers/progress_provider.dart';
+import 'package:gym_app/providers/routine_providers.dart';
+import 'package:gym_app/providers/workout_providers.dart';
+import 'package:gym_app/repositories/backup_service.dart';
+import 'package:gym_app/widgets/confirm_dialog.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:gym_app/providers/routines_ui_provider.dart';
+
+/// Texto de confirmación antes de reemplazar los datos.
+String describeImport({
+  required BackupSummary current,
+  required BackupSummary incoming,
+}) {
+  String workouts(int count) {
+    return count == 1 ? '1 entrenamiento' : '$count entrenamientos';
+  }
+
+  final date = incoming.exportedAt;
+  final from = date == null ? '' : ', exportada el ${formatShortDate(date)}';
+  return 'Se van a reemplazar TODOS tus datos actuales '
+      '(${workouts(current.workouts)}) por los del archivo '
+      '(${workouts(incoming.workouts)}$from).\n\n'
+      'Esta acción no se puede deshacer. Si no tenés una copia de lo actual, '
+      'cancelá y exportala primero.';
+}
+
+/// Guarda todos los datos en un archivo elegido por la persona.
+Future<void> exportData(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.of(context);
+
+  try {
+    final json = await ref.read(backupServiceProvider).export();
+    final saved = await ref
+        .read(backupFileGatewayProvider)
+        .save(
+          fileName: backupFileName(DateTime.now()),
+          bytes: utf8.encode(json),
+        );
+    if (saved) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Copia de seguridad guardada.')),
+      );
+    }
+  } catch (error) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('No se pudo exportar: $error')),
+    );
+  }
+}
+
+/// Reemplaza todos los datos por los de un archivo elegido, con confirmación.
+Future<void> importData(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String text) {
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  final service = ref.read(backupServiceProvider);
+  String? json;
+  BackupSummary? incoming;
+  BackupSummary? current;
+
+  try {
+    final bytes = await ref.read(backupFileGatewayProvider).pick();
+    if (bytes == null) return;
+    json = utf8.decode(bytes);
+    incoming = await service.inspect(json);
+    current = await service.currentSummary();
+  } on FormatException {
+    say('El archivo no se pudo leer como texto.');
+    return;
+  } on BackupException catch (error) {
+    say(error.message);
+    return;
+  } catch (error) {
+    say('No se pudo leer el archivo: $error');
+    return;
+  }
+
+  if (!context.mounted) return;
+  final confirmed = await showConfirmDialog(
+    context,
+    title: 'Importar datos',
+    message: describeImport(current: current, incoming: incoming),
+    confirmLabel: 'Reemplazar',
+  );
+  if (!confirmed || !context.mounted) return;
+
+  try {
+    await service.restore(json);
+  } on BackupException catch (error) {
+    say(error.message);
+    return;
+  } catch (error) {
+    say('No se pudo importar: $error');
+    return;
+  }
+
+  _refreshAllData(ref);
+  say('Datos importados.');
+}
+
+/// Descarta lo que las pantallas tenían en memoria: ahora la base es otra.
+void _refreshAllData(WidgetRef ref) {
+  ref.read(progressCacheProvider).clear();
+  ref.invalidate(exerciseHistoriesProvider);
+  ref.invalidate(workoutProvider);
+  ref.invalidate(workoutSummariesProvider);
+  ref.invalidate(incompleteWorkoutsProvider);
+  ref.invalidate(routinesProvider);
+  ref.invalidate(routinesUiProvider);
+}
+
+##### lib/screens/exercise_progress_screen.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/date_format.dart';
+import 'package:gym_app/core/progress_calculator.dart';
+import 'package:gym_app/core/set_format.dart';
+import 'package:gym_app/models/exercise_progress.dart';
+import 'package:gym_app/providers/progress_provider.dart';
+import 'package:gym_app/screens/workout_launcher.dart';
+import 'package:gym_app/widgets/placeholder_view.dart';
+import 'package:gym_app/widgets/progress_line_chart.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Gráfico y sesiones de un ejercicio.
+class ExerciseProgressScreen extends ConsumerStatefulWidget {
+  const ExerciseProgressScreen({super.key, required this.historyKey});
+
+  /// Clave normalizada del ejercicio (`ExerciseHistory.key`).
+  final String historyKey;
+
+  @override
+  ConsumerState<ExerciseProgressScreen> createState() =>
+      _ExerciseProgressScreenState();
+}
+
+class _ExerciseProgressScreenState
+    extends ConsumerState<ExerciseProgressScreen> {
+  ProgressVariant? _variant;
+  ProgressMetric? _metric;
+
+  /// Punto elegido en el gráfico; null significa "el último".
+  int? _selectedIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final histories = ref.watch(exerciseHistoriesProvider);
+    final all = histories.value;
+    final history = all?.where((h) => h.key == widget.historyKey).firstOrNull;
+
+    final Widget body;
+    if (history != null) {
+      body = _buildBody(history);
+    } else if (all != null) {
+      body = const PlaceholderView(
+        icon: Icons.show_chart,
+        title: 'No hay datos para este ejercicio',
+        message: 'No hay series realizadas de este ejercicio.',
+      );
+    } else if (histories.hasError) {
+      body = PlaceholderView(
+        icon: Icons.error_outline,
+        title: 'No se pudo calcular el progreso',
+        message: '${histories.error}',
+      );
+    } else {
+      body = const Center(child: CircularProgressIndicator());
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(history?.name ?? 'Progreso')),
+      body: body,
+    );
+  }
+
+  Widget _buildBody(ExerciseHistory history) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    final variants = history.variants;
+    final variantHistory = variants.firstWhere(
+      (v) => v.variant == _variant,
+      orElse: () => variants.first,
+    );
+    final metrics = availableMetrics(variantHistory);
+    final metric = metrics.contains(_metric)
+        ? _metric!
+        : (metrics.isEmpty ? null : metrics.first);
+    final points = metric == null
+        ? const <ProgressPoint>[]
+        : seriesFor(variantHistory, metric);
+    final selected = _selectedIndex != null && _selectedIndex! < points.length
+        ? _selectedIndex!
+        : points.length - 1;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        if (variants.length > 1) ...[
+          Text('Forma de medirlo', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 2),
+          Text(
+            'Este ejercicio se registró de más de una forma. No se mezclan: '
+            'elegí cuál ver.',
+            style: muted,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final item in variants)
+                ChoiceChip(
+                  label: Text(item.variant.label),
+                  selected: item.variant == variantHistory.variant,
+                  onSelected: (_) => setState(() {
+                    _variant = item.variant;
+                    _metric = null;
+                    _selectedIndex = null;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (metric == null)
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Todavía no hay datos para graficar. Completá series con '
+                'peso, repeticiones o duración.',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+          )
+        else ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final item in metrics)
+                ChoiceChip(
+                  label: Text(item.label),
+                  selected: item == metric,
+                  onSelected: (_) => setState(() {
+                    _metric = item;
+                    _selectedIndex = null;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(metric.description, style: muted),
+          const SizedBox(height: 12),
+          _StatsRow(points: points, metric: metric),
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '#${points[selected].sequenceNumber} · '
+                    '${formatShortDate(points[selected].date)} · '
+                    '${formatMetricValue(points[selected].value, metric.unit)}',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  ProgressLineChart(
+                    points: points,
+                    selectedIndex: selected,
+                    onSelected: (index) =>
+                        setState(() => _selectedIndex = index),
+                    semanticsLabel:
+                        'Gráfico de ${metric.label} en ${points.length} '
+                        'sesiones',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 24),
+        Text(
+          'Sesiones (${variantHistory.sessions.length})',
+          style: theme.textTheme.titleSmall,
+        ),
+        const SizedBox(height: 8),
+        for (final session in variantHistory.sessions.reversed)
+          _SessionTile(
+            session: session,
+            variant: variantHistory.variant,
+            metric: metric,
+          ),
+      ],
+    );
+  }
+}
+
+class _StatsRow extends StatelessWidget {
+  const _StatsRow({required this.points, required this.metric});
+
+  final List<ProgressPoint> points;
+  final ProgressMetric metric;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final first = points.first;
+    final last = points.last;
+    final best = bestPoint(points);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _Stat(label: 'Primera', point: first, metric: metric),
+            ),
+            Expanded(
+              child: _Stat(label: 'Mejor', point: best, metric: metric),
+            ),
+            Expanded(
+              child: _Stat(label: 'Última', point: last, metric: metric),
+            ),
+          ],
+        ),
+        if (points.length > 1) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Cambio desde la primera sesión: '
+            '${formatMetricChange(first.value, last.value, metric.unit)}',
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.point, required this.metric});
+
+  final String label;
+  final ProgressPoint point;
+  final ProgressMetric metric;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          formatMetricValue(point.value, metric.unit),
+          style: theme.textTheme.titleMedium,
+        ),
+        Text(formatShortDate(point.date), style: muted),
+      ],
+    );
+  }
+}
+
+class _SessionTile extends StatelessWidget {
+  const _SessionTile({
+    required this.session,
+    required this.variant,
+    required this.metric,
+  });
+
+  final ExerciseSession session;
+  final ProgressVariant variant;
+  final ProgressMetric? metric;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final value = metric == null ? null : metricValue(metric!, session.sets);
+    final sets = [
+      for (final set in session.sets)
+        describeSetResult(
+          measurementType: variant.measurementType,
+          weightKg: set.weightKg,
+          reps: set.reps,
+          durationSeconds: set.durationSeconds,
+          weightMode: variant.weightMode,
+        ),
+    ].join('  ·  ');
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openWorkoutDetail(context, session.workoutId),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '#${session.sequenceNumber} · '
+                      '${formatWeekdayShortDate(session.date)}',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(sets, style: muted),
+                  ],
+                ),
+              ),
+              if (value != null) ...[
+                const SizedBox(width: 12),
+                Text(
+                  formatMetricValue(value, metric!.unit),
+                  style: theme.textTheme.titleSmall,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+##### lib/screens/history_screen.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/calendar_grid.dart';
+import 'package:gym_app/core/date_format.dart';
+import 'package:gym_app/core/workout_calendar.dart';
+import 'package:gym_app/models/workout_summary.dart';
+import 'package:gym_app/providers/workout_providers.dart';
+import 'package:gym_app/screens/workout_launcher.dart';
+import 'package:gym_app/widgets/history_calendar.dart';
+import 'package:gym_app/widgets/placeholder_view.dart';
+import 'package:gym_app/widgets/workout_history_tile.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Historial: calendario mensual y lista cronológica de entrenamientos.
+class HistoryScreen extends ConsumerStatefulWidget {
+  const HistoryScreen({super.key});
+
+  @override
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  late DateTime _month;
+
+  /// Día elegido en el calendario para filtrar la lista, o null (todos).
+  DateTime? _selectedDay;
+
+  @override
+  void initState() {
+    super.initState();
+    _month = firstDayOfMonth(DateTime.now());
+  }
+
+  void _changeMonth(DateTime month) {
+    setState(() {
+      _month = month;
+      // La selección de otro mes confundiría: se quita al cambiar de mes.
+      _selectedDay = null;
+    });
+  }
+
+  void _toggleDay(DateTime day) {
+    setState(() {
+      final selected = _selectedDay;
+      _selectedDay = selected != null && isSameDay(selected, day) ? null : day;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final summaries = ref.watch(workoutSummariesProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Historial')),
+      body: summaries.when(
+        skipLoadingOnReload: true,
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => PlaceholderView(
+          icon: Icons.error_outline,
+          title: 'No se pudo cargar el historial',
+          message: '$error',
+        ),
+        data: _buildBody,
+      ),
+    );
+  }
+
+  Widget _buildBody(List<WorkoutSummary> all) {
+    final theme = Theme.of(context);
+    final byDay = groupByDay(all);
+    final selected = _selectedDay;
+    final visible = selected == null
+        ? all
+        : (byDay[selected] ?? const <WorkoutSummary>[]);
+
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: HistoryCalendar(
+              month: _month,
+              today: DateTime.now(),
+              sessionsByDay: byDay,
+              selectedDay: selected,
+              onPreviousMonth: () => _changeMonth(addMonths(_month, -1)),
+              onNextMonth: () => _changeMonth(addMonths(_month, 1)),
+              onToday: () => _changeMonth(firstDayOfMonth(DateTime.now())),
+              onDayTap: _toggleDay,
+            ),
+          ),
+        ),
+        if (all.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: PlaceholderView(
+              icon: Icons.history,
+              title: 'Todavía no hay entrenamientos',
+              message: 'Cuando empieces uno desde Inicio, va a aparecer acá.',
+            ),
+          )
+        else ...[
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            sliver: SliverToBoxAdapter(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      selected == null
+                          ? 'Todos los entrenamientos (${all.length})'
+                          : 'Entrenamientos del ${formatShortDate(selected)}',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  if (selected != null)
+                    TextButton(
+                      onPressed: () => setState(() => _selectedDay = null),
+                      child: const Text('Mostrar todos'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+            sliver: SliverList.builder(
+              itemCount: visible.length,
+              itemBuilder: (context, index) {
+                final summary = visible[index];
+                return WorkoutHistoryTile(
+                  summary: summary,
+                  onTap: () => openWorkoutDetail(context, summary.workout.id!),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+##### lib/screens/home_screen.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/app_constants.dart';
+import 'package:gym_app/models/workout_summary.dart';
+import 'package:gym_app/providers/workout_providers.dart';
+import 'package:gym_app/screens/settings_screen.dart';
+import 'package:gym_app/screens/workout_launcher.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Pantalla de inicio: empezar un entrenamiento o continuar uno incompleto.
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final incomplete =
+        ref.watch(incompleteWorkoutsProvider).value ?? const <WorkoutSummary>[];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(appName),
+        actions: [
+          IconButton(
+            tooltip: 'Configuración',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              );
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (incomplete.isNotEmpty) ...[
+            _ContinueCard(
+              summary: incomplete.first,
+              others: incomplete.length - 1,
+            ),
+            const SizedBox(height: 16),
+          ],
+          FilledButton.icon(
+            onPressed: () => pickRoutineAndStart(context, ref),
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('Iniciar entrenamiento'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ofrece retomar la sesión incompleta más reciente.
+class _ContinueCard extends StatelessWidget {
+  const _ContinueCard({required this.summary, required this.others});
+
+  final WorkoutSummary summary;
+
+  /// Cuántas sesiones incompletas más hay, además de [summary].
+  final int others;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final workout = summary.workout;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Continuar sesión incompleta',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Entrenamiento #${workout.sequenceNumber} · '
+              '${workout.routineNameSnapshot}',
+            ),
+            Text(
+              '${summary.completedSets} de ${summary.totalSets} series '
+              'realizadas',
+              style: muted,
+            ),
+            if (others > 0)
+              Text(
+                others == 1
+                    ? 'Hay 1 sesión incompleta más.'
+                    : 'Hay $others sesiones incompletas más.',
+                style: muted,
+              ),
+            const SizedBox(height: 12),
+            FilledButton.tonal(
+              onPressed: () => openWorkout(context, workout.id!),
+              child: const Text('Continuar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+##### lib/screens/main_shell.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:gym_app/screens/history_screen.dart';
+import 'package:gym_app/screens/home_screen.dart';
+import 'package:gym_app/screens/progress_screen.dart';
+import 'package:gym_app/screens/routines_screen.dart';
+
+/// Contenedor principal: muestra una de las cuatro secciones y la barra de
+/// navegación inferior.
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  // Estado local de este widget: qué pestaña está seleccionada.
+  int _currentIndex = 0;
+
+  static const List<Widget> _screens = [
+    HomeScreen(),
+    RoutinesScreen(),
+    HistoryScreen(),
+    ProgressScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // IndexedStack mantiene vivas las cuatro secciones y muestra una.
+      body: IndexedStack(index: _currentIndex, children: _screens),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (index) {
+          setState(() => _currentIndex = index);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Inicio',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.fitness_center_outlined),
+            selectedIcon: Icon(Icons.fitness_center),
+            label: 'Rutinas',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month),
+            label: 'Historial',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights),
+            label: 'Progreso',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+##### lib/screens/progress_screen.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/date_format.dart';
+import 'package:gym_app/core/search_key.dart';
+import 'package:gym_app/models/exercise_progress.dart';
+import 'package:gym_app/providers/progress_provider.dart';
+import 'package:gym_app/screens/exercise_progress_screen.dart';
+import 'package:gym_app/widgets/placeholder_view.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Progreso: lista de ejercicios con su historial; cada uno abre su gráfico.
+class ProgressScreen extends ConsumerStatefulWidget {
+  const ProgressScreen({super.key});
+
+  @override
+  ConsumerState<ProgressScreen> createState() => _ProgressScreenState();
+}
+
+class _ProgressScreenState extends ConsumerState<ProgressScreen> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final histories = ref.watch(exerciseHistoriesProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Progreso'),
+        actions: [
+          IconButton(
+            tooltip: 'Actualizar',
+            icon: const Icon(Icons.refresh),
+            onPressed: () =>
+                ref.read(exerciseHistoriesProvider.notifier).refresh(),
+          ),
+        ],
+      ),
+      body: histories.when(
+        skipLoadingOnReload: true,
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => PlaceholderView(
+          icon: Icons.error_outline,
+          title: 'No se pudo calcular el progreso',
+          message: '$error',
+        ),
+        data: _buildBody,
+      ),
+    );
+  }
+
+  Widget _buildBody(List<ExerciseHistory> all) {
+    if (all.isEmpty) {
+      return const PlaceholderView(
+        icon: Icons.show_chart,
+        title: 'Todavía no hay progreso para mostrar',
+        message:
+            'Los gráficos se arman con las series que marcás como hechas en '
+            'tus entrenamientos.',
+      );
+    }
+
+    final query = searchKey(_query);
+    final visible = query.isEmpty
+        ? all
+        : [
+            for (final h in all)
+              if (searchKey(h.name).contains(query)) h,
+          ];
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Buscar ejercicio',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            onChanged: (value) => setState(() => _query = value),
+          ),
+        ),
+        Expanded(
+          child: visible.isEmpty
+              ? const PlaceholderView(
+                  icon: Icons.search_off,
+                  title: 'Sin resultados',
+                  message: 'Ningún ejercicio coincide con la búsqueda.',
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                  itemCount: visible.length,
+                  itemBuilder: (context, index) {
+                    final history = visible[index];
+                    return _ExerciseTile(history: history);
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ExerciseTile extends StatelessWidget {
+  const _ExerciseTile({required this.history});
+
+  final ExerciseHistory history;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = history.sessionCount;
+    final sessions = count == 1 ? '1 sesión' : '$count sesiones';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        title: Text(history.name),
+        subtitle: Text(
+          '$sessions · última: ${formatShortDate(history.lastDate)}',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ExerciseProgressScreen(historyKey: history.key),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+##### lib/screens/routines_screen.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/providers/routine_providers.dart';
+import 'package:gym_app/providers/routines_ui_provider.dart';
+import 'package:gym_app/widgets/add_item_field.dart';
+import 'package:gym_app/widgets/placeholder_view.dart';
+import 'package:gym_app/widgets/routine_card.dart';
+import 'package:gym_app/widgets/run_guarded.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Lista de rutinas guardadas. Solo una puede estar desplegada a la vez.
+class RoutinesScreen extends ConsumerWidget {
+  const RoutinesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final routines = ref.watch(routinesProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Rutinas')),
+      body: routines.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => PlaceholderView(
+          icon: Icons.error_outline,
+          title: 'No se pudieron cargar las rutinas',
+          message: '$error',
+        ),
+        data: (items) => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            AddItemField(
+              hint: 'Nueva rutina',
+              tooltip: 'Crear rutina',
+              onAdd: (name) {
+                return runGuarded(context, () async {
+                  final id = await ref
+                      .read(routinesProvider.notifier)
+                      .createRoutine(name);
+                  // La rutina nueva se abre directo en modo edición.
+                  ref
+                      .read(routinesUiProvider.notifier)
+                      .expand(id, editing: true);
+                });
+              },
+            ),
+            const SizedBox(height: 16),
+            if (items.isEmpty)
+              const PlaceholderView(
+                icon: Icons.fitness_center,
+                title: 'Todavía no hay rutinas',
+                message:
+                    'Escribí un nombre arriba y tocá + para crear la '
+                    'primera.',
+              )
+            else
+              for (final item in items)
+                RoutineCard(key: ValueKey(item.id), item: item),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+##### lib/screens/settings_screen.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/app_constants.dart';
+import 'package:gym_app/core/app_info.dart';
+import 'package:gym_app/providers/theme_provider.dart';
+import 'package:gym_app/providers/workout_providers.dart';
+import 'package:gym_app/screens/backup_actions.dart';
+import 'package:gym_app/theme/theme_options.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Configuración: tema, datos guardados, copia de seguridad y datos de la
+/// app.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(themeSettingsProvider);
+    final notifier = ref.read(themeSettingsProvider.notifier);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Configuración')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          const _SectionHeader('Tema'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<AppThemeMode>(
+              showSelectedIcon: false,
+              segments: [
+                for (final mode in AppThemeMode.values)
+                  ButtonSegment(value: mode, label: Text(_modeLabel(mode))),
+              ],
+              selected: {settings.mode},
+              onSelectionChanged: (selection) =>
+                  notifier.setMode(selection.first),
+            ),
+          ),
+          const _SectionHeader('Color de acentuación'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final accent in AppAccent.values)
+                  _AccentSwatch(
+                    accent: accent,
+                    selected: accent == settings.accent,
+                    onTap: () => notifier.setAccent(accent),
+                  ),
+              ],
+            ),
+          ),
+          const _SectionHeader('Datos'),
+          const _DataSummary(),
+          const _SectionHeader('Copia de seguridad'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              'El archivo incluye tus rutinas y entrenamientos. El tema y el '
+              'color no se incluyen.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.upload_file_outlined),
+            title: const Text('Exportar datos'),
+            subtitle: const Text('Guardar todos tus datos en un archivo'),
+            onTap: () => exportData(context, ref),
+          ),
+          ListTile(
+            leading: const Icon(Icons.download_outlined),
+            title: const Text('Importar datos'),
+            subtitle: const Text('Reemplazar tus datos con los de un archivo'),
+            onTap: () => importData(context, ref),
+          ),
+          const _SectionHeader('Acerca de'),
+          const ListTile(
+            leading: Icon(Icons.info_outline),
+            title: Text(appName),
+            subtitle: Text('Versión $appVersion'),
+          ),
+          const ListTile(
+            leading: Icon(Icons.cloud_off_outlined),
+            title: Text('Funciona sin conexión'),
+            subtitle: Text(
+              'No usa internet ni cuentas. Todo se guarda solo en este '
+              'teléfono.',
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('Licencias de código abierto'),
+            onTap: () => showLicensePage(
+              context: context,
+              applicationName: appName,
+              applicationVersion: appVersion,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _modeLabel(AppThemeMode mode) {
+    return switch (mode) {
+      AppThemeMode.light => 'Claro',
+      AppThemeMode.dark => 'Oscuro',
+      AppThemeMode.amoled => 'AMOLED',
+    };
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      child: Text(
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+/// Círculo de color con su nombre; el elegido lleva una tilde.
+class _AccentSwatch extends StatelessWidget {
+  const _AccentSwatch({
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppAccent accent;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final seed = accent.seedColor;
+    final onSeed = ThemeData.estimateBrightnessForColor(seed) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: seed,
+                  border: selected
+                      ? Border.all(color: theme.colorScheme.onSurface, width: 3)
+                      : null,
+                ),
+                child: selected ? Icon(Icons.check, color: onSeed) : null,
+              ),
+              const SizedBox(height: 4),
+              Text(accent.label, style: theme.textTheme.labelSmall),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cuántos entrenamientos y series realizadas hay guardados.
+class _DataSummary extends ConsumerWidget {
+  const _DataSummary();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summaries = ref.watch(workoutSummariesProvider);
+    final list = summaries.value;
+
+    final String workouts;
+    final String sets;
+    if (list != null) {
+      workouts = '${list.length}';
+      sets = '${list.fold<int>(0, (total, s) => total + s.completedSets)}';
+    } else if (summaries.hasError) {
+      workouts = '—';
+      sets = '—';
+    } else {
+      workouts = '…';
+      sets = '…';
+    }
+
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.fitness_center),
+          title: const Text('Entrenamientos registrados'),
+          trailing: Text(workouts),
+        ),
+        ListTile(
+          leading: const Icon(Icons.checklist),
+          title: const Text('Series realizadas'),
+          trailing: Text(sets),
+        ),
+      ],
+    );
+  }
+}
+
+##### lib/screens/startup_error_screen.dart
+import 'package:gym_app/theme/app_theme.dart';
+import 'package:gym_app/theme/theme_options.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Se muestra si la aplicación no puede arrancar (por ejemplo, si la base de
+/// datos no se puede abrir). Es una app mínima e independiente de Riverpod.
+class StartupErrorApp extends StatelessWidget {
+  const StartupErrorApp({super.key, required this.error});
+
+  final Object error;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.build(accent: AppAccent.blue, mode: AppThemeMode.dark),
+      home: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Builder(
+                builder: (context) {
+                  final theme = Theme.of(context);
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        size: 64,
+                        color: theme.colorScheme.error,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'No se pudo abrir la base de datos',
+                        style: theme.textTheme.titleLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$error',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+##### lib/screens/workout_detail_screen.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/date_format.dart';
+import 'package:gym_app/core/exercise_format.dart';
+import 'package:gym_app/core/set_format.dart';
+import 'package:gym_app/models/enums.dart';
+import 'package:gym_app/models/workout_detail.dart';
+import 'package:gym_app/models/workout_exercise_detail.dart';
+import 'package:gym_app/models/workout_set.dart';
+import 'package:gym_app/providers/workout_providers.dart';
+import 'package:gym_app/screens/active_workout_screen.dart';
+import 'package:gym_app/widgets/confirm_dialog.dart';
+import 'package:gym_app/widgets/placeholder_view.dart';
+import 'package:gym_app/widgets/run_guarded.dart';
+import 'package:material_ui/material_ui.dart';
+
+enum _DetailAction { delete }
+
+/// Detalle de una sesión del historial: estado, ejercicios y series.
+class WorkoutDetailScreen extends ConsumerWidget {
+  const WorkoutDetailScreen({super.key, required this.workoutId});
+
+  final int workoutId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final workout = ref.watch(workoutProvider(workoutId));
+    final detail = workout.value;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          detail == null
+              ? 'Entrenamiento'
+              : 'Entrenamiento #${detail.workout.sequenceNumber}',
+        ),
+        actions: [
+          if (detail != null)
+            PopupMenuButton<_DetailAction>(
+              tooltip: 'Más opciones',
+              onSelected: (_) => _confirmDelete(context, ref, detail),
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: _DetailAction.delete,
+                  child: Text('Eliminar entrenamiento'),
+                ),
+              ],
+            ),
+        ],
+      ),
+      body: workout.when(
+        skipError: true,
+        skipLoadingOnReload: true,
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => PlaceholderView(
+          icon: Icons.error_outline,
+          title: 'No se pudo abrir el entrenamiento',
+          message: '$error',
+        ),
+        data: (detail) => _DetailBody(detail: detail),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutDetail detail,
+  ) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Eliminar entrenamiento',
+      message:
+          'Se eliminará el entrenamiento #${detail.workout.sequenceNumber} '
+          'con todas sus series. Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+    );
+    if (!confirmed || !context.mounted) return;
+
+    final navigator = Navigator.of(context);
+    await runGuarded(context, () async {
+      await ref.read(workoutRepositoryProvider).deleteWorkout(workoutId);
+      ref.invalidate(workoutSummariesProvider);
+      navigator.pop();
+    });
+  }
+}
+
+class _DetailBody extends StatelessWidget {
+  const _DetailBody({required this.detail});
+
+  final WorkoutDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _HeaderCard(detail: detail),
+        const SizedBox(height: 12),
+        for (final exercise in detail.exercises)
+          _ExerciseCard(exercise: exercise),
+      ],
+    );
+  }
+}
+
+class _HeaderCard extends StatelessWidget {
+  const _HeaderCard({required this.detail});
+
+  final WorkoutDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final workout = detail.workout;
+    final complete = detail.isComplete;
+    final color = complete ? scheme.primary : scheme.tertiary;
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final skipped = detail.skippedSets;
+    final skippedText = skipped == 0
+        ? ''
+        : (skipped == 1 ? ' · 1 omitida' : ' · $skipped omitidas');
+
+    void open() {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ActiveWorkoutScreen(workoutId: detail.id),
+        ),
+      );
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              workout.routineNameSnapshot,
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${formatFullDate(workout.startedAt)} · '
+              '${formatTime(workout.startedAt)}',
+              style: muted,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  complete ? Icons.circle : Icons.circle_outlined,
+                  size: 14,
+                  color: color,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  complete ? 'Completa' : 'Incompleta',
+                  style: theme.textTheme.labelLarge?.copyWith(color: color),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${detail.completedSets} de ${detail.totalSets} series '
+              'realizadas$skippedText',
+              style: muted,
+            ),
+            const SizedBox(height: 12),
+            if (complete)
+              OutlinedButton.icon(
+                onPressed: open,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Editar'),
+              )
+            else
+              FilledButton.icon(
+                onPressed: open,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Continuar'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExerciseCard extends StatelessWidget {
+  const _ExerciseCard({required this.exercise});
+
+  final WorkoutExerciseDetail exercise;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final data = exercise.exercise;
+    final notes = data.notesSnapshot;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(data.nameSnapshot, style: theme.textTheme.titleSmall),
+            Text(
+              describeExerciseTarget(
+                measurementType: data.measurementType,
+                sets: data.targetSets,
+                reps: data.targetReps,
+                durationSeconds: data.targetDurationSeconds,
+                weightKg: data.targetWeightKg,
+                weightMode: data.weightMode,
+                sideMode: data.sideMode,
+              ),
+              style: muted,
+            ),
+            if (notes != null && notes.isNotEmpty)
+              Text(notes, style: muted?.copyWith(fontStyle: FontStyle.italic)),
+            const SizedBox(height: 8),
+            for (final set in exercise.sets)
+              _SetLine(exercise: exercise, set: set),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SetLine extends StatelessWidget {
+  const _SetLine({required this.exercise, required this.set});
+
+  final WorkoutExerciseDetail exercise;
+  final WorkoutSet set;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final data = exercise.exercise;
+
+    final (icon, color) = switch (set.status) {
+      SetStatus.completed => (Icons.check_circle, scheme.primary),
+      SetStatus.skipped => (
+        Icons.remove_circle_outline,
+        scheme.onSurfaceVariant,
+      ),
+      SetStatus.pending => (
+        Icons.radio_button_unchecked,
+        scheme.onSurfaceVariant,
+      ),
+    };
+    final text = switch (set.status) {
+      SetStatus.completed => describeSetResult(
+        measurementType: data.measurementType,
+        weightKg: set.actualWeightKg,
+        reps: set.actualReps,
+        durationSeconds: set.actualDurationSeconds,
+        weightMode: data.weightMode,
+      ),
+      SetStatus.skipped => 'Omitida',
+      SetStatus.pending => 'Pendiente',
+    };
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 8),
+          Text('Serie ${set.setNumber}'),
+          const Spacer(),
+          Text(
+            text,
+            style: TextStyle(
+              color: set.status == SetStatus.completed ? null : color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+##### lib/screens/workout_launcher.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/providers/routine_providers.dart';
+import 'package:gym_app/providers/workout_providers.dart';
+import 'package:gym_app/screens/active_workout_screen.dart';
+import 'package:gym_app/screens/workout_detail_screen.dart';
+import 'package:gym_app/widgets/run_guarded.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Abre la pantalla de entrenamiento (para continuar o editar una sesión).
+Future<void> openWorkout(BuildContext context, int workoutId) {
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ActiveWorkoutScreen(workoutId: workoutId),
+    ),
+  );
+}
+
+/// Abre el detalle (solo lectura) de una sesión del historial.
+Future<void> openWorkoutDetail(BuildContext context, int workoutId) {
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => WorkoutDetailScreen(workoutId: workoutId),
+    ),
+  );
+}
+
+/// Crea un entrenamiento a partir de una rutina y abre su pantalla.
+Future<void> startWorkout(
+  BuildContext context,
+  WidgetRef ref,
+  int routineId,
+) async {
+  int? workoutId;
+  await runGuarded(context, () async {
+    final workout = await ref
+        .read(workoutRepositoryProvider)
+        .startFromRoutine(routineId);
+    workoutId = workout.id;
+  });
+
+  final id = workoutId;
+  // Si hubo un error, ya se avisó; si la pantalla se cerró, no se navega.
+  if (id == null || !context.mounted) return;
+
+  // SQLite puede reutilizar el id de una sesión eliminada: se descarta
+  // cualquier estado viejo guardado en memoria con ese id.
+  ref.invalidate(workoutProvider(id));
+  ref.invalidate(workoutSummariesProvider);
+  await openWorkout(context, id);
+}
+
+/// Muestra las rutinas para elegir una e iniciar el entrenamiento.
+Future<void> pickRoutineAndStart(BuildContext context, WidgetRef ref) async {
+  final routineId = await showModalBottomSheet<int>(
+    context: context,
+    showDragHandle: true,
+    builder: (_) => const RoutinePickerSheet(),
+  );
+  if (routineId == null || !context.mounted) return;
+
+  await startWorkout(context, ref, routineId);
+}
+
+/// Hoja inferior con la lista de rutinas. Devuelve el id de la elegida.
+class RoutinePickerSheet extends ConsumerWidget {
+  const RoutinePickerSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final routines = ref.watch(routinesProvider);
+    final theme = Theme.of(context);
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Elegí una rutina', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            routines.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (error, stackTrace) =>
+                  Text('No se pudieron cargar las rutinas: $error'),
+              data: (items) {
+                if (items.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'Todavía no tenés rutinas. Creá una en la pestaña '
+                      'Rutinas.',
+                    ),
+                  );
+                }
+                return Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final item in items)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(item.routine.name),
+                          subtitle: Text(
+                            item.exercises.isEmpty
+                                ? 'Sin ejercicios'
+                                : (item.exercises.length == 1
+                                      ? '1 ejercicio'
+                                      : '${item.exercises.length} ejercicios'),
+                          ),
+                          trailing: const Icon(Icons.play_arrow),
+                          enabled: item.exercises.isNotEmpty,
+                          onTap: () => Navigator.of(context).pop(item.id),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+##### lib/theme/app_theme.dart
+import 'package:material_ui/material_ui.dart';
+import 'package:gym_app/theme/theme_options.dart';
+
+/// Construye el [ThemeData] de la aplicación.
+///
+/// Es la única parte del proyecto donde se definen colores. El resto de los
+/// widgets debe leerlos con `Theme.of(context).colorScheme`.
+abstract final class AppTheme {
+  static ThemeData build({
+    required AppAccent accent,
+    required AppThemeMode mode,
+  }) {
+    final brightness = mode == AppThemeMode.light
+        ? Brightness.light
+        : Brightness.dark;
+
+    var scheme = ColorScheme.fromSeed(
+      seedColor: accent.seedColor,
+      brightness: brightness,
+    );
+
+    if (mode == AppThemeMode.amoled) {
+      scheme = _toAmoled(scheme);
+    }
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: scheme.surface,
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surface,
+        scrolledUnderElevation: 0,
+      ),
+    );
+  }
+
+  /// Convierte un esquema oscuro en AMOLED: fondo negro puro y superficies
+  /// secundarias en tonos muy oscuros para que se distingan entre sí.
+  static ColorScheme _toAmoled(ColorScheme base) {
+    return base.copyWith(
+      surface: Colors.black,
+      surfaceContainerLowest: Colors.black,
+      surfaceContainerLow: const Color(0xFF0B0B0B),
+      surfaceContainer: const Color(0xFF121212),
+      surfaceContainerHigh: const Color(0xFF1A1A1A),
+      surfaceContainerHighest: const Color(0xFF242424),
+    );
+  }
+}
+
+##### lib/theme/theme_options.dart
+import 'package:material_ui/material_ui.dart';
+
+/// Modos de apariencia disponibles.
+enum AppThemeMode {
+  light('Claro'),
+  dark('Oscuro'),
+  amoled('AMOLED');
+
+  const AppThemeMode(this.label);
+
+  /// Texto que se muestra al usuario.
+  final String label;
+}
+
+/// Colores de acentuación disponibles.
+///
+/// Para agregar una paleta nueva basta con añadir una entrada a este enum:
+/// el resto de la aplicación toma los colores desde el tema.
+enum AppAccent {
+  blue('Azul', Color(0xFF2962FF)),
+  green('Verde', Color(0xFF2E7D32)),
+  violet('Violeta', Color(0xFF6750A4)),
+  orange('Naranja', Color(0xFFEF6C00)),
+  pink('Rosa', Color(0xFFD81B60));
+
+  const AppAccent(this.label, this.seedColor);
+
+  /// Texto que se muestra al usuario.
+  final String label;
+
+  /// Color base a partir del cual Material 3 genera toda la paleta.
+  final Color seedColor;
+}
+
+##### lib/widgets/add_item_field.dart
+import 'package:material_ui/material_ui.dart';
+
+/// Campo de texto con botón `+` para agregar algo escribiendo su nombre.
+///
+/// Se agrega al tocar el botón o al confirmar con el teclado, y el campo
+/// queda listo para seguir agregando.
+class AddItemField extends StatefulWidget {
+  const AddItemField({
+    super.key,
+    required this.hint,
+    required this.tooltip,
+    required this.onAdd,
+  });
+
+  final String hint;
+  final String tooltip;
+  final Future<void> Function(String name) onAdd;
+
+  @override
+  State<AddItemField> createState() => _AddItemFieldState();
+}
+
+class _AddItemFieldState extends State<AddItemField> {
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final name = _controller.text.trim();
+    if (name.isEmpty) return;
+
+    _controller.clear();
+    // Mantiene el teclado abierto para agregar varios seguidos.
+    _focusNode.requestFocus();
+    await widget.onAdd(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _controller,
+            focusNode: _focusNode,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              hintText: widget.hint,
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filled(
+          tooltip: widget.tooltip,
+          icon: const Icon(Icons.add),
+          onPressed: _submit,
+        ),
+      ],
+    );
+  }
+}
+
+##### lib/widgets/confirm_dialog.dart
+import 'package:material_ui/material_ui.dart';
+
+/// Muestra un cuadro de confirmación. Devuelve true solo si el usuario
+/// confirma; cualquier otra forma de cerrarlo cuenta como cancelar.
+Future<bool> showConfirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      );
+    },
+  );
+
+  return result ?? false;
+}
+
+##### lib/widgets/history_calendar.dart
+import 'package:gym_app/core/calendar_grid.dart';
+import 'package:gym_app/core/date_format.dart';
+import 'package:gym_app/models/workout_summary.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Calendario mensual que marca los días con entrenamientos: punto lleno si
+/// hay una sesión completa, anillo si hay una incompleta (o ambos).
+class HistoryCalendar extends StatelessWidget {
+  const HistoryCalendar({
+    super.key,
+    required this.month,
+    required this.today,
+    required this.sessionsByDay,
+    required this.selectedDay,
+    required this.onPreviousMonth,
+    required this.onNextMonth,
+    required this.onToday,
+    required this.onDayTap,
+  });
+
+  /// Mes que se muestra (se usa el año y el mes).
+  final DateTime month;
+  final DateTime today;
+
+  /// Entrenamientos agrupados por día (ver `groupByDay`).
+  final Map<DateTime, List<WorkoutSummary>> sessionsByDay;
+  final DateTime? selectedDay;
+  final VoidCallback onPreviousMonth;
+  final VoidCallback onNextMonth;
+  final VoidCallback onToday;
+
+  /// Se llama al tocar un día que tiene entrenamientos.
+  final ValueChanged<DateTime> onDayTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.labelMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final cells = monthCells(month);
+    final weeks = [
+      for (var i = 0; i < cells.length; i += 7) cells.sublist(i, i + 7),
+    ];
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'Mes anterior',
+              icon: const Icon(Icons.chevron_left),
+              onPressed: onPreviousMonth,
+            ),
+            Expanded(
+              child: Text(
+                formatMonthYear(month),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Ir a hoy',
+              icon: const Icon(Icons.today),
+              onPressed: onToday,
+            ),
+            IconButton(
+              tooltip: 'Mes siguiente',
+              icon: const Icon(Icons.chevron_right),
+              onPressed: onNextMonth,
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            for (final initial in weekdayInitials)
+              Expanded(
+                child: Center(child: Text(initial, style: muted)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        for (final week in weeks)
+          Row(
+            children: [
+              for (final day in week)
+                Expanded(
+                  child: _DayCell(
+                    day: day,
+                    sessions: day == null
+                        ? const []
+                        : (sessionsByDay[day] ?? const []),
+                    isToday: day != null && isSameDay(day, today),
+                    isSelected:
+                        day != null &&
+                        selectedDay != null &&
+                        isSameDay(day, selectedDay!),
+                    onTap: day == null || !sessionsByDay.containsKey(day)
+                        ? null
+                        : () => onDayTap(day),
+                  ),
+                ),
+            ],
+          ),
+        const SizedBox(height: 8),
+        const _Legend(),
+      ],
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.day,
+    required this.sessions,
+    required this.isToday,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final DateTime? day;
+  final List<WorkoutSummary> sessions;
+  final bool isToday;
+  final bool isSelected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = day;
+    if (date == null) return const SizedBox(height: 52);
+
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final hasComplete = sessions.any((s) => s.isComplete);
+    final hasIncomplete = sessions.any((s) => !s.isComplete);
+
+    return SizedBox(
+      height: 52,
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Material(
+          color: isSelected ? scheme.primaryContainer : Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: isToday
+                ? BorderSide(color: scheme.primary, width: 1.5)
+                : BorderSide.none,
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  '${date.day}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: sessions.isEmpty
+                        ? FontWeight.normal
+                        : FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                SizedBox(
+                  height: 8,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (hasComplete)
+                        const _Marker(
+                          key: ValueKey('mark-complete'),
+                          complete: true,
+                        ),
+                      if (hasComplete && hasIncomplete)
+                        const SizedBox(width: 4),
+                      if (hasIncomplete)
+                        const _Marker(
+                          key: ValueKey('mark-incomplete'),
+                          complete: false,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Punto lleno (completa) o anillo (incompleta).
+class _Marker extends StatelessWidget {
+  const _Marker({super.key, required this.complete});
+
+  final bool complete;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = complete ? scheme.primary : scheme.tertiary;
+
+    return Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: complete ? color : null,
+        border: complete ? null : Border.all(color: color, width: 1.5),
+      ),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const _Marker(complete: true),
+        const SizedBox(width: 6),
+        Text('Sesión completa', style: style),
+        const SizedBox(width: 20),
+        const _Marker(complete: false),
+        const SizedBox(width: 6),
+        Text('Sesión incompleta', style: style),
+      ],
+    );
+  }
+}
+
+##### lib/widgets/number_stepper.dart
+import 'package:flutter/services.dart';
+import 'package:gym_app/core/number_format.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Control numérico: `[−] valor [+]`.
+///
+/// Los botones suman o restan [step]. El número también se puede tocar y
+/// escribir con el teclado. Solo informa valores válidos (mayores o iguales
+/// a [min]); al salir del campo vuelve a mostrar el último valor válido.
+class NumberStepper extends StatefulWidget {
+  const NumberStepper({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    required this.step,
+    this.min = 0,
+    this.allowDecimals = false,
+    this.allowEmpty = false,
+    this.unit,
+    this.label,
+  });
+
+  /// Valor actual. Es null cuando el campo está vacío (solo si [allowEmpty]).
+  final double? value;
+
+  /// Recibe el nuevo valor, o null si el usuario dejó el campo vacío.
+  final ValueChanged<double?> onChanged;
+
+  /// Incremento de los botones.
+  final double step;
+
+  /// Valor mínimo permitido.
+  final double min;
+  final bool allowDecimals;
+
+  /// Si es true, el valor puede quedar vacío (por ejemplo, el peso).
+  final bool allowEmpty;
+
+  /// Unidad que se muestra junto al número (por ejemplo, "kg").
+  final String? unit;
+  final String? label;
+
+  @override
+  State<NumberStepper> createState() => _NumberStepperState();
+}
+
+class _NumberStepperState extends State<NumberStepper> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: _format(widget.value));
+    _focusNode = FocusNode()..addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(NumberStepper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Si el valor cambia desde afuera y el usuario no está escribiendo,
+    // se refleja en el campo. Mientras escribe, manda lo que escribe.
+    if (!_focusNode.hasFocus && widget.value != oldWidget.value) {
+      _controller.text = _format(widget.value);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _format(double? value) => value == null ? '' : formatNumber(value);
+
+  double _round(double value) => double.parse(value.toStringAsFixed(2));
+
+  void _onFocusChange() {
+    if (!_focusNode.hasFocus) {
+      _controller.text = _format(widget.value);
+    }
+  }
+
+  void _selectAll() {
+    _controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _controller.text.length,
+    );
+  }
+
+  void _step(double direction) {
+    final current = widget.value;
+    double? next;
+
+    if (current == null) {
+      if (direction < 0) return;
+      next = widget.step > widget.min ? widget.step : widget.min;
+    } else {
+      next = _round(current + direction * widget.step);
+      if (next < widget.min) {
+        // Por debajo del mínimo: se vacía si se permite, o se queda en el mínimo.
+        next = widget.allowEmpty ? null : widget.min;
+      }
+    }
+
+    if (next == current) return;
+
+    _controller.text = _format(next);
+    widget.onChanged(next);
+  }
+
+  void _onTextChanged(String text) {
+    final parsed = parseNumber(text);
+
+    if (parsed == null) {
+      if (text.trim().isEmpty && widget.allowEmpty) widget.onChanged(null);
+      return;
+    }
+    if (parsed < widget.min) return;
+
+    widget.onChanged(parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = widget.label;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton.filledTonal(
+          tooltip: label == null ? 'Restar' : 'Restar ${label.toLowerCase()}',
+          icon: const Icon(Icons.remove),
+          onPressed: () => _step(-1),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 96,
+          child: TextField(
+            controller: _controller,
+            focusNode: _focusNode,
+            textAlign: TextAlign.center,
+            keyboardType: TextInputType.numberWithOptions(
+              decimal: widget.allowDecimals,
+            ),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(
+                RegExp(widget.allowDecimals ? r'[0-9.,]' : r'[0-9]'),
+              ),
+            ],
+            decoration: InputDecoration(
+              labelText: label,
+              suffixText: widget.unit,
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+            onTap: _selectAll,
+            onChanged: _onTextChanged,
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filledTonal(
+          tooltip: label == null ? 'Sumar' : 'Sumar ${label.toLowerCase()}',
+          icon: const Icon(Icons.add),
+          onPressed: () => _step(1),
+        ),
+      ],
+    );
+  }
+}
+
+##### lib/widgets/placeholder_view.dart
+import 'package:material_ui/material_ui.dart';
+
+/// Vista temporal para las secciones que se implementan en etapas posteriores.
+class PlaceholderView extends StatelessWidget {
+  const PlaceholderView({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 64, color: theme.colorScheme.primary),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: theme.textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+##### lib/widgets/progress_line_chart.dart
+import 'dart:math' as math;
+
+import 'package:gym_app/core/calendar_grid.dart';
+import 'package:gym_app/core/chart_geometry.dart';
+import 'package:gym_app/core/date_format.dart';
+import 'package:gym_app/core/number_format.dart';
+import 'package:gym_app/models/exercise_progress.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Gráfico de línea del progreso de un ejercicio.
+///
+/// Tocar o arrastrar el dedo selecciona el punto más cercano
+/// ([onSelected]); [selectedIndex] es el punto resaltado.
+class ProgressLineChart extends StatelessWidget {
+  const ProgressLineChart({
+    super.key,
+    required this.points,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.semanticsLabel,
+    this.height = 220,
+  });
+
+  /// Puntos ordenados de la sesión más antigua a la más reciente.
+  final List<ProgressPoint> points;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final String semanticsLabel;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (points.isEmpty) return SizedBox(height: height);
+
+    final scheme = Theme.of(context).colorScheme;
+    final values = [for (final point in points) point.value];
+    final scale = niceScale(values.reduce(math.min), values.reduce(math.max));
+
+    return Semantics(
+      label: semanticsLabel,
+      child: SizedBox(
+        height: height,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final xs = chartXPositions(
+              [for (final point in points) point.date],
+              left: chartLeftPadding,
+              right: width - chartRightPadding,
+            );
+
+            void select(Offset position) {
+              onSelected(nearestIndex(xs, position.dx));
+            }
+
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (details) => select(details.localPosition),
+              onHorizontalDragUpdate: (details) =>
+                  select(details.localPosition),
+              child: CustomPaint(
+                size: Size(width, height),
+                painter: ProgressChartPainter(
+                  points: points,
+                  scale: scale,
+                  selectedIndex: selectedIndex,
+                  lineColor: scheme.primary,
+                  gridColor: scheme.outlineVariant,
+                  labelColor: scheme.onSurfaceVariant,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class ProgressChartPainter extends CustomPainter {
+  ProgressChartPainter({
+    required this.points,
+    required this.scale,
+    required this.selectedIndex,
+    required this.lineColor,
+    required this.gridColor,
+    required this.labelColor,
+  });
+
+  final List<ProgressPoint> points;
+  final AxisScale scale;
+  final int selectedIndex;
+  final Color lineColor;
+  final Color gridColor;
+  final Color labelColor;
+
+  double _y(double value, Rect plot) {
+    final fraction = (value - scale.min) / (scale.max - scale.min);
+    return plot.bottom - fraction * plot.height;
+  }
+
+  void _text(
+    Canvas canvas,
+    String text,
+    Offset anchor, {
+    TextAlign align = TextAlign.left,
+    bool middle = false,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(color: labelColor, fontSize: 11),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    var dx = anchor.dx;
+    if (align == TextAlign.right) {
+      dx -= painter.width;
+    } else if (align == TextAlign.center) {
+      dx -= painter.width / 2;
+    }
+    final dy = middle ? anchor.dy - painter.height / 2 : anchor.dy;
+    painter.paint(canvas, Offset(dx, dy));
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final plot = Rect.fromLTRB(
+      chartLeftPadding,
+      chartTopPadding,
+      size.width - chartRightPadding,
+      size.height - chartBottomPadding,
+    );
+
+    // Cuadrícula horizontal suave y números del eje vertical.
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 1;
+    for (final tick in scale.ticks) {
+      final y = _y(tick, plot);
+      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), gridPaint);
+      _text(
+        canvas,
+        formatNumber(tick),
+        Offset(plot.left - 8, y),
+        align: TextAlign.right,
+        middle: true,
+      );
+    }
+
+    final xs = chartXPositions(
+      [for (final point in points) point.date],
+      left: plot.left,
+      right: plot.right,
+    );
+    final ys = [for (final point in points) _y(point.value, plot)];
+
+    // Línea.
+    if (points.length > 1) {
+      final path = Path()..moveTo(xs.first, ys.first);
+      for (var i = 1; i < xs.length; i++) {
+        path.lineTo(xs[i], ys[i]);
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = lineColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // Puntos (con muchas sesiones se achican para no amontonarse).
+    final radius = points.length > 40 ? 2.5 : 4.0;
+    final dotPaint = Paint()..color = lineColor;
+    for (var i = 0; i < xs.length; i++) {
+      canvas.drawCircle(Offset(xs[i], ys[i]), radius, dotPaint);
+    }
+
+    // Punto seleccionado: guía vertical, halo y punto más grande.
+    if (selectedIndex >= 0 && selectedIndex < xs.length) {
+      final x = xs[selectedIndex];
+      final y = ys[selectedIndex];
+      canvas.drawLine(
+        Offset(x, plot.top),
+        Offset(x, plot.bottom),
+        Paint()
+          ..color = labelColor.withValues(alpha: 0.35)
+          ..strokeWidth = 1,
+      );
+      canvas.drawCircle(
+        Offset(x, y),
+        10,
+        Paint()..color = lineColor.withValues(alpha: 0.2),
+      );
+      canvas.drawCircle(Offset(x, y), 5, dotPaint);
+    }
+
+    // Fechas del eje horizontal: la primera y la última.
+    final labelY = plot.bottom + 8;
+    final first = points.first.date;
+    final last = points.last.date;
+    if (points.length == 1 || isSameDay(first, last)) {
+      _text(
+        canvas,
+        formatShortDate(first),
+        Offset(xs.first, labelY),
+        align: TextAlign.center,
+      );
+    } else {
+      _text(canvas, formatShortDate(first), Offset(plot.left, labelY));
+      _text(
+        canvas,
+        formatShortDate(last),
+        Offset(plot.right, labelY),
+        align: TextAlign.right,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(ProgressChartPainter old) {
+    return old.points != points ||
+        old.selectedIndex != selectedIndex ||
+        old.lineColor != lineColor ||
+        old.gridColor != gridColor ||
+        old.labelColor != labelColor;
+  }
+}
+
+##### lib/widgets/routine_card.dart
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/core/exercise_format.dart';
+import 'package:gym_app/models/routine_exercise.dart';
+import 'package:gym_app/models/routine_with_exercises.dart';
+import 'package:gym_app/providers/routine_providers.dart';
+import 'package:gym_app/providers/routines_ui_provider.dart';
+import 'package:gym_app/screens/workout_launcher.dart';
+import 'package:gym_app/widgets/add_item_field.dart';
+import 'package:gym_app/widgets/confirm_dialog.dart';
+import 'package:gym_app/widgets/routine_exercise_editor.dart';
+import 'package:gym_app/widgets/run_guarded.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:gym_app/core/haptics.dart';
+
+/// Tarjeta de una rutina: un encabezado que se toca para desplegarla y, al
+/// desplegarse, su contenido (lectura o edición en el mismo lugar).
+class RoutineCard extends ConsumerWidget {
+  const RoutineCard({super.key, required this.item});
+
+  final RoutineWithExercises item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ui = ref.watch(routinesUiProvider);
+    final expanded = ui.isExpanded(item.id);
+    final editing = ui.isEditing(item.id);
+    final count = item.exercises.length;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          ListTile(
+            title: Text(
+              item.routine.name,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            subtitle: Text(count == 1 ? '1 ejercicio' : '$count ejercicios'),
+            trailing: AnimatedRotation(
+              turns: expanded ? 0.5 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: const Icon(Icons.expand_more),
+            ),
+            onTap: () => ref.read(routinesUiProvider.notifier).toggle(item.id),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: editing
+                        ? _EditBody(item: item)
+                        : _ReadBody(item: item),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Contenido desplegado en modo lectura.
+class _ReadBody extends ConsumerWidget {
+  const _ReadBody({required this.item});
+
+  final RoutineWithExercises item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (item.exercises.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Esta rutina todavía no tiene ejercicios. '
+              'Tocá "Editar" para agregarlos.',
+              style: textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final exercise in item.exercises)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(exercise.name, style: textTheme.titleSmall),
+                  Text(
+                    _summary(exercise),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (exercise.notes != null && exercise.notes!.isNotEmpty)
+                    Text(
+                      exercise.notes!,
+                      style: textTheme.bodySmall?.copyWith(
+                        fontStyle: FontStyle.italic,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () {
+                ref.read(routinesUiProvider.notifier).startEditing(item.id);
+              },
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Editar'),
+            ),
+            FilledButton.icon(
+              onPressed: item.exercises.isEmpty
+                  ? null
+                  : () => startWorkout(context, ref, item.id),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Usar rutina'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  String _summary(RoutineExercise exercise) {
+    return describeExerciseTarget(
+      measurementType: exercise.measurementType,
+      sets: exercise.targetSets,
+      reps: exercise.targetReps,
+      durationSeconds: exercise.targetDurationSeconds,
+      weightKg: exercise.targetWeightKg,
+      weightMode: exercise.weightMode,
+      sideMode: exercise.sideMode,
+    );
+  }
+}
+
+/// Contenido desplegado en modo edición. Todo se guarda automáticamente.
+class _EditBody extends ConsumerStatefulWidget {
+  const _EditBody({required this.item});
+
+  final RoutineWithExercises item;
+
+  @override
+  ConsumerState<_EditBody> createState() => _EditBodyState();
+}
+
+class _EditBodyState extends ConsumerState<_EditBody> {
+  late final TextEditingController _nameController;
+  late final FocusNode _nameFocus;
+  bool _nameEmpty = false;
+
+  /// Ids de los ejercicios que están desplegados. Es solo estado de pantalla:
+  /// al entrar en edición todos arrancan contraídos.
+  final Set<int> _expandedIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.item.routine.name);
+    _nameFocus = FocusNode()..addListener(_onNameFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(_EditBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final oldIds = {for (final e in oldWidget.item.exercises) e.id};
+    final currentIds = {for (final e in widget.item.exercises) e.id!};
+
+    // Un ejercicio recién agregado aparece desplegado para configurarlo.
+    for (final exercise in widget.item.exercises) {
+      if (!oldIds.contains(exercise.id)) _expandedIds.add(exercise.id!);
+    }
+    // Se olvidan los ejercicios que ya no existen.
+    _expandedIds.retainAll(currentIds);
+  }
+
+  @override
+  void dispose() {
+    _nameFocus.dispose();
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  bool get _allExpanded =>
+      widget.item.exercises.isNotEmpty &&
+      widget.item.exercises.every((e) => _expandedIds.contains(e.id));
+
+  void _toggleExercise(int id) {
+    setState(() {
+      if (!_expandedIds.remove(id)) _expandedIds.add(id);
+    });
+  }
+
+  void _toggleAll() {
+    setState(() {
+      if (_allExpanded) {
+        _expandedIds.clear();
+      } else {
+        _expandedIds.addAll(widget.item.exercises.map((e) => e.id!));
+      }
+    });
+  }
+
+  void _onNameFocusChange() {
+    if (!_nameFocus.hasFocus && _nameController.text.trim().isEmpty) {
+      setState(() {
+        _nameController.text = widget.item.routine.name;
+        _nameEmpty = false;
+      });
+    }
+  }
+
+  void _onNameChanged(String text) {
+    final empty = text.trim().isEmpty;
+    setState(() => _nameEmpty = empty);
+    if (empty) return;
+
+    runGuarded(
+      context,
+      () => ref
+          .read(routinesProvider.notifier)
+          .renameRoutine(widget.item.id, text),
+    );
+  }
+
+  Future<void> _confirmDeleteExercise(RoutineExercise exercise) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Eliminar ejercicio',
+      message: '¿Eliminar "${exercise.name}" de esta rutina?',
+      confirmLabel: 'Eliminar',
+    );
+    if (!confirmed || !mounted) return;
+
+    await runGuarded(
+      context,
+      () => ref
+          .read(routinesProvider.notifier)
+          .deleteExercise(widget.item.id, exercise.id!),
+    );
+  }
+
+  Future<void> _confirmDeleteRoutine() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Eliminar rutina',
+      message:
+          'Se eliminarán la rutina y sus ejercicios. '
+          'Los entrenamientos ya realizados se conservan.',
+      confirmLabel: 'Eliminar',
+    );
+    if (!confirmed || !mounted) return;
+
+    ref.read(routinesUiProvider.notifier).collapse();
+    await runGuarded(
+      context,
+      () => ref.read(routinesProvider.notifier).deleteRoutine(widget.item.id),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final item = widget.item;
+    final notifier = ref.read(routinesProvider.notifier);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: _nameController,
+          focusNode: _nameFocus,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: 'Nombre de la rutina',
+            isDense: true,
+            border: const OutlineInputBorder(),
+            errorText: _nameEmpty ? 'El nombre no puede estar vacío' : null,
+          ),
+          onChanged: _onNameChanged,
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Text('Ejercicios', style: theme.textTheme.titleSmall),
+            ),
+            if (item.exercises.length > 1)
+              TextButton.icon(
+                onPressed: _toggleAll,
+                icon: Icon(
+                  _allExpanded ? Icons.unfold_less : Icons.unfold_more,
+                ),
+                label: Text(_allExpanded ? 'Contraer todos' : 'Expandir todos'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (item.exercises.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Escribí el nombre de un ejercicio y tocá + para agregarlo.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorderStart: (_) => AppHaptics.dragStart(),
+          onReorderItem: (oldIndex, newIndex) {
+            runGuarded(
+              context,
+              () => notifier.moveExercise(item.id, oldIndex, newIndex),
+            );
+          },
+          children: [
+            for (var i = 0; i < item.exercises.length; i++)
+              RoutineExerciseEditor(
+                key: ValueKey(item.exercises[i].id),
+                exercise: item.exercises[i],
+                index: i,
+                expanded: _expandedIds.contains(item.exercises[i].id),
+                onToggleExpanded: () => _toggleExercise(item.exercises[i].id!),
+                onChanged: (updated) {
+                  runGuarded(context, () => notifier.updateExercise(updated));
+                },
+                onDelete: () => _confirmDeleteExercise(item.exercises[i]),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        AddItemField(
+          hint: 'Nuevo ejercicio',
+          tooltip: 'Agregar ejercicio',
+          onAdd: (name) {
+            return runGuarded(context, () async {
+              await notifier.addExercise(item.id, name);
+            });
+          },
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            TextButton.icon(
+              onPressed: _confirmDeleteRoutine,
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Eliminar rutina'),
+              style: TextButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+              ),
+            ),
+            const Spacer(),
+            FilledButton(
+              onPressed: () {
+                ref.read(routinesUiProvider.notifier).stopEditing();
+              },
+              child: const Text('Listo'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+##### lib/widgets/routine_exercise_editor.dart
+import 'package:gym_app/core/app_constants.dart';
+import 'package:gym_app/core/exercise_format.dart';
+import 'package:gym_app/models/enums.dart';
+import 'package:gym_app/models/routine_exercise.dart';
+import 'package:gym_app/widgets/number_stepper.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Editor de un ejercicio dentro de una rutina. Cada cambio se informa de
+/// inmediato a través de [onChanged] (guardado automático).
+///
+/// Contraído muestra solo el nombre y un resumen, lo que facilita reordenar
+/// listas largas. Si [expanded] es true muestra todos los campos.
+///
+/// Debe usarse dentro de un `ReorderableListView` con
+/// `buildDefaultDragHandles: false`.
+class RoutineExerciseEditor extends StatefulWidget {
+  const RoutineExerciseEditor({
+    super.key,
+    required this.exercise,
+    required this.index,
+    required this.expanded,
+    required this.onToggleExpanded,
+    required this.onChanged,
+    required this.onDelete,
+  });
+
+  final RoutineExercise exercise;
+
+  /// Posición del ejercicio en la lista (la necesita el asa de arrastre).
+  final int index;
+  final bool expanded;
+  final VoidCallback onToggleExpanded;
+  final ValueChanged<RoutineExercise> onChanged;
+  final VoidCallback onDelete;
+
+  @override
+  State<RoutineExerciseEditor> createState() => _RoutineExerciseEditorState();
+}
+
+class _RoutineExerciseEditorState extends State<RoutineExerciseEditor> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _notesController;
+  late final FocusNode _nameFocus;
+  bool _nameEmpty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.exercise.name);
+    _notesController = TextEditingController(text: widget.exercise.notes ?? '');
+    _nameFocus = FocusNode()..addListener(_onNameFocusChange);
+  }
+
+  @override
+  void dispose() {
+    _nameFocus.dispose();
+    _nameController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  /// Si el nombre quedó vacío, vuelve al último nombre válido.
+  void _restoreNameIfEmpty() {
+    if (_nameController.text.trim().isEmpty) {
+      _nameController.text = widget.exercise.name;
+      _nameEmpty = false;
+    }
+  }
+
+  void _onNameFocusChange() {
+    if (!_nameFocus.hasFocus && _nameController.text.trim().isEmpty) {
+      setState(_restoreNameIfEmpty);
+    }
+  }
+
+  void _toggle() {
+    // Al contraer, el campo del nombre desaparece: se deja un nombre válido.
+    if (widget.expanded) {
+      setState(_restoreNameIfEmpty);
+    }
+    widget.onToggleExpanded();
+  }
+
+  void _onNameChanged(String text) {
+    final empty = text.trim().isEmpty;
+    setState(() => _nameEmpty = empty);
+    if (empty) return;
+
+    widget.onChanged(widget.exercise.copyWith(name: text));
+  }
+
+  void _onNotesChanged(String text) {
+    final trimmed = text.trim();
+    widget.onChanged(
+      widget.exercise.copyWith(notes: () => trimmed.isEmpty ? null : trimmed),
+    );
+  }
+
+  void _setMeasurementType(MeasurementType type) {
+    final exercise = widget.exercise;
+    if (type == exercise.measurementType) return;
+
+    if (type == MeasurementType.duration) {
+      widget.onChanged(
+        exercise.copyWith(
+          measurementType: type,
+          targetReps: () => null,
+          targetDurationSeconds: () =>
+              exercise.targetDurationSeconds ?? defaultTargetDurationSeconds,
+        ),
+      );
+    } else {
+      widget.onChanged(
+        exercise.copyWith(
+          measurementType: type,
+          targetDurationSeconds: () => null,
+          targetReps: () => exercise.targetReps ?? defaultTargetReps,
+        ),
+      );
+    }
+  }
+
+  String _summary(RoutineExercise exercise) {
+    return describeExerciseTarget(
+      measurementType: exercise.measurementType,
+      sets: exercise.targetSets,
+      reps: exercise.targetReps,
+      durationSeconds: exercise.targetDurationSeconds,
+      weightKg: exercise.targetWeightKg,
+      weightMode: exercise.weightMode,
+      sideMode: exercise.sideMode,
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final exercise = widget.exercise;
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+
+    return Row(
+      children: [
+        ReorderableDelayedDragStartListener(
+          index: widget.index,
+          child: const Padding(
+            padding: EdgeInsets.fromLTRB(4, 8, 12, 8),
+            child: Icon(Icons.drag_handle),
+          ),
+        ),
+        Expanded(
+          child: widget.expanded
+              ? TextField(
+                  controller: _nameController,
+                  focusNode: _nameFocus,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: 'Ejercicio',
+                    isDense: true,
+                    border: const OutlineInputBorder(),
+                    errorText: _nameEmpty
+                        ? 'El nombre no puede estar vacío'
+                        : null,
+                  ),
+                  onChanged: _onNameChanged,
+                )
+              : InkWell(
+                  onTap: _toggle,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          exercise.name,
+                          style: textTheme.titleSmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          _summary(exercise),
+                          style: textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+        IconButton(
+          tooltip: widget.expanded
+              ? 'Contraer ejercicio'
+              : 'Expandir ejercicio',
+          icon: AnimatedRotation(
+            turns: widget.expanded ? 0.5 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: const Icon(Icons.expand_more),
+          ),
+          onPressed: _toggle,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final exercise = widget.exercise;
+    final textTheme = Theme.of(context).textTheme;
+    final isReps = exercise.measurementType == MeasurementType.reps;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        SegmentedButton<MeasurementType>(
+          segments: [
+            for (final type in MeasurementType.values)
+              ButtonSegment<MeasurementType>(
+                value: type,
+                label: Text(type.label),
+              ),
+          ],
+          selected: {exercise.measurementType},
+          showSelectedIcon: false,
+          onSelectionChanged: (selection) {
+            _setMeasurementType(selection.first);
+          },
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            NumberStepper(
+              key: const ValueKey('sets'),
+              label: 'Series',
+              value: exercise.targetSets.toDouble(),
+              step: setsStep,
+              min: 1,
+              onChanged: (value) {
+                if (value == null) return;
+                widget.onChanged(
+                  widget.exercise.copyWith(targetSets: value.round()),
+                );
+              },
+            ),
+            if (isReps)
+              NumberStepper(
+                key: const ValueKey('reps'),
+                label: 'Reps',
+                value: exercise.targetReps?.toDouble(),
+                step: repsStep,
+                min: 1,
+                onChanged: (value) {
+                  widget.onChanged(
+                    widget.exercise.copyWith(targetReps: () => value?.round()),
+                  );
+                },
+              )
+            else
+              NumberStepper(
+                key: const ValueKey('duration'),
+                label: 'Duración',
+                unit: 's',
+                value: exercise.targetDurationSeconds?.toDouble(),
+                step: durationStepSeconds,
+                min: 1,
+                onChanged: (value) {
+                  widget.onChanged(
+                    widget.exercise.copyWith(
+                      targetDurationSeconds: () => value?.round(),
+                    ),
+                  );
+                },
+              ),
+            NumberStepper(
+              key: const ValueKey('weight'),
+              label: 'Peso',
+              unit: 'kg',
+              value: exercise.targetWeightKg,
+              step: weightStepKg,
+              allowDecimals: true,
+              allowEmpty: true,
+              onChanged: (value) {
+                widget.onChanged(
+                  widget.exercise.copyWith(targetWeightKg: () => value),
+                );
+              },
+            ),
+          ],
+        ),
+        if (exercise.targetWeightKg != null) ...[
+          const SizedBox(height: 12),
+          Text('Tipo de peso', style: textTheme.labelLarge),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final mode in WeightMode.values)
+                ChoiceChip(
+                  label: Text(mode.label),
+                  selected: exercise.weightMode == mode,
+                  onSelected: (_) {
+                    widget.onChanged(
+                      widget.exercise.copyWith(weightMode: mode),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        Text('Se aplica a', style: textTheme.labelLarge),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final mode in SideMode.values)
+              ChoiceChip(
+                label: Text(mode.label),
+                selected: exercise.sideMode == mode,
+                onSelected: (_) {
+                  widget.onChanged(widget.exercise.copyWith(sideMode: mode));
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _notesController,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Indicaciones (opcional)',
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+          onChanged: _onNotesChanged,
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: widget.onDelete,
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Eliminar ejercicio'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        child: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(context),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: widget.expanded
+                    ? _buildBody(context)
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+##### lib/widgets/run_guarded.dart
+import 'package:gym_app/core/validation_exception.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Ejecuta una acción y, si falla, avisa al usuario con un mensaje en
+/// pantalla en lugar de dejar el error sin atender.
+Future<void> runGuarded(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  // Se obtiene antes de esperar, para no usar el contexto después del await.
+  final messenger = ScaffoldMessenger.of(context);
+
+  try {
+    await action();
+  } on ValidationException catch (error) {
+    messenger.showSnackBar(SnackBar(content: Text(error.message)));
+  } catch (error) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('No se pudo guardar el cambio: $error')),
+    );
+  }
+}
+
+##### lib/widgets/workout_exercise_card.dart
+import 'package:gym_app/core/exercise_format.dart';
+import 'package:gym_app/models/workout_exercise.dart';
+import 'package:gym_app/models/workout_exercise_detail.dart';
+import 'package:gym_app/models/workout_set.dart';
+import 'package:gym_app/widgets/workout_set_row.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Tarjeta de un ejercicio de la sesión: encabezado que se toca para
+/// desplegarla y, desplegada, sus series.
+///
+/// Debe usarse dentro de un `ReorderableListView` con
+/// `buildDefaultDragHandles: false`. El arrastre se inicia con pulsación
+/// larga sobre el asa.
+class WorkoutExerciseCard extends StatelessWidget {
+  const WorkoutExerciseCard({
+    super.key,
+    required this.detail,
+    required this.index,
+    required this.expanded,
+    required this.currentSetId,
+    required this.onToggle,
+    required this.onSetChanged,
+    required this.onSetToggleDone,
+    required this.onSetSkip,
+    required this.onSetReopen,
+    required this.onSetDelete,
+    required this.onAddSet,
+    required this.onSkipExercise,
+    required this.onReopenExercise,
+  });
+
+  final WorkoutExerciseDetail detail;
+
+  /// Posición en la lista (la necesita el asa de arrastre).
+  final int index;
+  final bool expanded;
+
+  /// Id de la próxima serie a realizar en toda la sesión, o null.
+  final int? currentSetId;
+  final VoidCallback onToggle;
+  final ValueChanged<WorkoutSet> onSetChanged;
+  final ValueChanged<WorkoutSet> onSetToggleDone;
+  final ValueChanged<WorkoutSet> onSetSkip;
+  final ValueChanged<WorkoutSet> onSetReopen;
+  final ValueChanged<WorkoutSet> onSetDelete;
+  final VoidCallback onAddSet;
+  final VoidCallback onSkipExercise;
+  final VoidCallback onReopenExercise;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final exercise = detail.exercise;
+    final hasCurrent =
+        currentSetId != null && detail.sets.any((s) => s.id == currentSetId);
+    final muted = textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: hasCurrent
+            ? BorderSide(color: scheme.primary, width: 2)
+            : BorderSide.none,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ReorderableDelayedDragStartListener(
+                index: index,
+                child: const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Icon(Icons.drag_handle),
+                ),
+              ),
+              Expanded(
+                child: InkWell(
+                  onTap: onToggle,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                exercise.nameSnapshot,
+                                style: textTheme.titleSmall?.copyWith(
+                                  decoration: detail.isSkipped
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                ),
+                              ),
+                              Text(_target(exercise), style: muted),
+                              Text(_progress(), style: muted),
+                            ],
+                          ),
+                        ),
+                        if (detail.isDone)
+                          Icon(Icons.check_circle, color: scheme.primary)
+                        else if (detail.isSkipped)
+                          Icon(
+                            Icons.remove_circle_outline,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        const SizedBox(width: 4),
+                        AnimatedRotation(
+                          turns: expanded ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: const Icon(Icons.expand_more),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: _buildBody(context),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final theme = Theme.of(context);
+    final notes = detail.exercise.notesSnapshot;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (notes != null && notes.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              notes,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        for (final set in detail.sets)
+          WorkoutSetRow(
+            key: ValueKey(set.id),
+            exercise: detail.exercise,
+            set: set,
+            isCurrent: set.id == currentSetId,
+            canDelete: detail.sets.length > 1,
+            onChanged: onSetChanged,
+            onToggleDone: () => onSetToggleDone(set),
+            onSkip: () => onSetSkip(set),
+            onReopen: () => onSetReopen(set),
+            onDelete: () => onSetDelete(set),
+          ),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              onPressed: onAddSet,
+              icon: const Icon(Icons.add),
+              label: const Text('Agregar serie'),
+            ),
+            if (detail.pendingCount > 0)
+              TextButton.icon(
+                onPressed: onSkipExercise,
+                icon: const Icon(Icons.skip_next),
+                label: const Text('Omitir ejercicio'),
+              ),
+            if (detail.skippedCount > 0)
+              TextButton.icon(
+                onPressed: onReopenExercise,
+                icon: const Icon(Icons.undo),
+                label: const Text('Reabrir omitidas'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  String _target(WorkoutExercise exercise) {
+    return describeExerciseTarget(
+      measurementType: exercise.measurementType,
+      sets: exercise.targetSets,
+      reps: exercise.targetReps,
+      durationSeconds: exercise.targetDurationSeconds,
+      weightKg: exercise.targetWeightKg,
+      weightMode: exercise.weightMode,
+      sideMode: exercise.sideMode,
+    );
+  }
+
+  String _progress() {
+    final parts = ['${detail.completedCount} de ${detail.sets.length} series'];
+    if (detail.skippedCount > 0) {
+      parts.add(
+        detail.skippedCount == 1
+            ? '1 omitida'
+            : '${detail.skippedCount} omitidas',
+      );
+    }
+    return parts.join(' · ');
+  }
+}
+
+##### lib/widgets/workout_history_tile.dart
+import 'package:gym_app/core/date_format.dart';
+import 'package:gym_app/models/workout_summary.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Una sesión en la lista del historial.
+class WorkoutHistoryTile extends StatelessWidget {
+  const WorkoutHistoryTile({
+    super.key,
+    required this.summary,
+    required this.onTap,
+  });
+
+  final WorkoutSummary summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final workout = summary.workout;
+    final complete = summary.isComplete;
+    final color = complete
+        ? theme.colorScheme.primary
+        : theme.colorScheme.tertiary;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        onTap: onTap,
+        isThreeLine: true,
+        leading: Icon(
+          complete ? Icons.circle : Icons.circle_outlined,
+          color: color,
+        ),
+        title: Text(
+          '#${workout.sequenceNumber} · ${workout.routineNameSnapshot}',
+        ),
+        subtitle: Text(
+          '${formatWeekdayShortDate(workout.startedAt)} · '
+          '${formatTime(workout.startedAt)}\n'
+          '${summary.completedSets} de ${summary.totalSets} series realizadas',
+        ),
+        trailing: Text(
+          complete ? 'Completa' : 'Incompleta',
+          style: theme.textTheme.labelMedium?.copyWith(color: color),
+        ),
+      ),
+    );
+  }
+}
+
+##### lib/widgets/workout_set_row.dart
+import 'package:gym_app/core/app_constants.dart';
+import 'package:gym_app/models/enums.dart';
+import 'package:gym_app/models/workout_exercise.dart';
+import 'package:gym_app/models/workout_set.dart';
+import 'package:gym_app/widgets/number_stepper.dart';
+import 'package:material_ui/material_ui.dart';
+
+enum _SetAction { skip, reopen, delete }
+
+/// Una serie dentro de un ejercicio de la sesión: valores editables, botón
+/// de tilde y menú de opciones. Cada cambio se informa de inmediato.
+class WorkoutSetRow extends StatelessWidget {
+  const WorkoutSetRow({
+    super.key,
+    required this.exercise,
+    required this.set,
+    required this.isCurrent,
+    required this.canDelete,
+    required this.onChanged,
+    required this.onToggleDone,
+    required this.onSkip,
+    required this.onReopen,
+    required this.onDelete,
+  });
+
+  final WorkoutExercise exercise;
+  final WorkoutSet set;
+
+  /// Es la próxima serie a realizar: se resalta con un borde.
+  final bool isCurrent;
+  final bool canDelete;
+  final ValueChanged<WorkoutSet> onChanged;
+  final VoidCallback onToggleDone;
+  final VoidCallback onSkip;
+  final VoidCallback onReopen;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDone = set.status == SetStatus.completed;
+    final isSkipped = set.status == SetStatus.skipped;
+    final isReps = exercise.measurementType == MeasurementType.reps;
+    final showWeight =
+        exercise.targetWeightKg != null || set.actualWeightKg != null;
+
+    final weightLabel = switch (exercise.weightMode) {
+      WeightMode.total => 'Peso',
+      WeightMode.perHand => 'Peso/mano',
+      WeightMode.perSide => 'Peso/lado',
+    };
+    final statusText = switch (set.status) {
+      SetStatus.completed => 'Realizada',
+      SetStatus.skipped => 'Omitida',
+      SetStatus.pending => isCurrent ? 'Siguiente' : null,
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
+      decoration: BoxDecoration(
+        color: isDone
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isCurrent ? scheme.primary : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('Serie ${set.setNumber}', style: theme.textTheme.titleSmall),
+              if (statusText != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  statusText,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: isCurrent ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const Spacer(),
+              PopupMenuButton<_SetAction>(
+                tooltip: 'Más opciones',
+                onSelected: (action) {
+                  switch (action) {
+                    case _SetAction.skip:
+                      onSkip();
+                    case _SetAction.reopen:
+                      onReopen();
+                    case _SetAction.delete:
+                      onDelete();
+                  }
+                },
+                itemBuilder: (context) => <PopupMenuEntry<_SetAction>>[
+                  if (!isSkipped)
+                    const PopupMenuItem(
+                      value: _SetAction.skip,
+                      child: Text('Omitir serie'),
+                    ),
+                  if (set.status != SetStatus.pending)
+                    const PopupMenuItem(
+                      value: _SetAction.reopen,
+                      child: Text('Marcar pendiente'),
+                    ),
+                  if (canDelete)
+                    const PopupMenuItem(
+                      value: _SetAction.delete,
+                      child: Text('Eliminar serie'),
+                    ),
+                ],
+              ),
+              if (isDone)
+                IconButton.filled(
+                  tooltip: 'Marcar pendiente',
+                  icon: const Icon(Icons.check),
+                  onPressed: onToggleDone,
+                )
+              else
+                IconButton.outlined(
+                  tooltip: 'Marcar como hecha',
+                  icon: const Icon(Icons.check),
+                  onPressed: onToggleDone,
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Opacity(
+            opacity: isSkipped ? 0.5 : 1,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  if (showWeight)
+                    NumberStepper(
+                      key: const ValueKey('weight'),
+                      label: weightLabel,
+                      unit: 'kg',
+                      value: set.actualWeightKg,
+                      step: weightStepKg,
+                      allowDecimals: true,
+                      allowEmpty: true,
+                      onChanged: (value) {
+                        onChanged(set.copyWith(actualWeightKg: () => value));
+                      },
+                    ),
+                  if (isReps)
+                    NumberStepper(
+                      key: const ValueKey('reps'),
+                      label: 'Reps',
+                      value: set.actualReps?.toDouble(),
+                      step: repsStep,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        onChanged(
+                          set.copyWith(actualReps: () => value.round()),
+                        );
+                      },
+                    )
+                  else
+                    NumberStepper(
+                      key: const ValueKey('duration'),
+                      label: 'Tiempo',
+                      unit: 's',
+                      value: set.actualDurationSeconds?.toDouble(),
+                      step: durationStepSeconds,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        onChanged(
+                          set.copyWith(
+                            actualDurationSeconds: () => value.round(),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
