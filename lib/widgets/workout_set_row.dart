@@ -42,8 +42,12 @@ class WorkoutSetRow extends StatelessWidget {
     final isDone = set.status == SetStatus.completed;
     final isSkipped = set.status == SetStatus.skipped;
     final isReps = exercise.measurementType == MeasurementType.reps;
+    // Un ejercicio agregado durante la sesión no tiene objetivo de peso:
+    // igual se muestra el campo para poder cargarlo.
     final showWeight =
-        exercise.targetWeightKg != null || set.actualWeightKg != null;
+        exercise.routineExerciseId == null ||
+        exercise.targetWeightKg != null ||
+        set.actualWeightKg != null;
 
     final weightLabel = switch (exercise.weightMode) {
       WeightMode.total => 'Peso',

@@ -184,4 +184,38 @@ class FakeWorkoutRepository implements WorkoutRepository {
       ],
     );
   }
+
+  @override
+  Future<int> addExercise(int workoutId, String name) async {
+    var maxId = 0;
+    for (final exercise in detail.exercises) {
+      if (exercise.id > maxId) maxId = exercise.id;
+    }
+    final id = maxId + 1;
+    detail = detail.copyWith(
+      exercises: [
+        ...detail.exercises,
+        WorkoutExerciseDetail(
+          exercise: WorkoutExercise(
+            id: id,
+            workoutId: workoutId,
+            nameSnapshot: name.trim(),
+            position: detail.exercises.length,
+            measurementType: MeasurementType.reps,
+            targetSets: 1,
+            targetReps: 10,
+          ),
+          sets: [
+            WorkoutSet(
+              id: id * 100 + 1,
+              workoutExerciseId: id,
+              setNumber: 1,
+              actualReps: 10,
+            ),
+          ],
+        ),
+      ],
+    );
+    return id;
+  }
 }

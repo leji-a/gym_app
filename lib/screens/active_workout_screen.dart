@@ -4,6 +4,7 @@ import 'package:gym_app/models/enums.dart';
 import 'package:gym_app/models/workout_detail.dart';
 import 'package:gym_app/models/workout_set.dart';
 import 'package:gym_app/providers/workout_providers.dart';
+import 'package:gym_app/widgets/add_item_field.dart';
 import 'package:gym_app/widgets/placeholder_view.dart';
 import 'package:gym_app/widgets/run_guarded.dart';
 import 'package:gym_app/widgets/workout_exercise_card.dart';
@@ -77,6 +78,15 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     _run(() => _notifier.setSetStatus(id, SetStatus.pending));
   }
 
+  Future<void> _addExercise(String name) {
+    return runGuarded(context, () async {
+      final id = await _notifier.addExercise(name);
+      if (!mounted) return;
+      // El ejercicio nuevo aparece desplegado para cargar sus valores.
+      setState(() => _expandedExerciseId = id);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final workout = ref.watch(workoutProvider(widget.workoutId));
@@ -113,6 +123,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       header: Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: _WorkoutSummaryCard(detail: detail),
+      ),
+      footer: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: AddItemField(
+          hint: 'Nuevo ejercicio',
+          tooltip: 'Agregar ejercicio',
+          onAdd: _addExercise,
+        ),
       ),
       onReorderStart: (_) => AppHaptics.dragStart(),
       onReorderItem: (oldIndex, newIndex) {

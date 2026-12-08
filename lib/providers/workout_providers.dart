@@ -99,6 +99,16 @@ class WorkoutNotifier extends AsyncNotifier<WorkoutDetail> {
     return _persistThenReload(() => _repository.removeSet(setId));
   }
 
+  /// Agrega un ejercicio nuevo a esta sesión (no a la rutina). Devuelve su
+  /// id para poder desplegarlo.
+  Future<int> addExercise(String name) async {
+    if (!state.hasValue) await future;
+    final id = await _repository.addExercise(workoutId, name);
+    await _reload();
+    ref.invalidate(workoutSummariesProvider);
+    return id;
+  }
+
   /// Cambios que no necesitan reflejarse antes de guardar: se guardan y
   /// después se vuelve a leer el estado real.
   Future<void> _persistThenReload(Future<void> Function() save) async {

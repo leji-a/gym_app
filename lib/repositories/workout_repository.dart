@@ -1,3 +1,4 @@
+import 'package:gym_app/core/app_constants.dart';
 import 'package:gym_app/core/validation_exception.dart';
 import 'package:gym_app/models/enums.dart';
 import 'package:gym_app/models/routine_exercise.dart';
@@ -314,6 +315,58 @@ ORDER BY w.started_at DESC, w.id DESC
         );
       }
       await _touchWorkout(txn, workoutId);
+    });
+  }
+
+  /// Agrega a la sesión un ejercicio que no estaba en la rutina, al final
+  /// de la lista y con una serie pendiente. No modifica la rutina. Devuelve
+  /// el id del ejercicio creado.
+  Future<int> addExercise(int workoutId, String name) {
+    final cleaned = name.trim();
+    if (cleaned.isEmpty) {
+      throw const ValidationException(
+        'El nombre del ejercicio no puede estar vacío.',
+      );
+    }
+
+    return _db.transaction((txn) async {
+      final workoutRows = await txn.query(
+        Workout.table,
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [workoutId],
+      );
+      if (workoutRows.isEmpty) {
+        throw StateError('El entrenamiento $workoutId no existe.');
+      }
+
+      final nextRows = await txn.rawQuery(
+        'SELECT COALESCE(MAX(position), -1) + 1 AS next '
+        'FROM workout_exercises WHERE workout_id = ?',
+        [workoutId],
+      );
+      final exerciseId = await txn.insert(
+        WorkoutExercise.table,
+        WorkoutExercise(
+          workoutId: workoutId,
+          nameSnapshot: cleaned,
+          position: Sqflite.firstIntValue(nextRows)!,
+          measurementType: MeasurementType.reps,
+          targetSets: 1,
+          targetReps: defaultTargetReps,
+        ).toMap(),
+      );
+      await txn.insert(
+        WorkoutSet.table,
+        WorkoutSet(
+          workoutExerciseId: exerciseId,
+          setNumber: 1,
+          actualReps: defaultTargetReps,
+        ).toMap(),
+      );
+      await _touchWorkout(txn, workoutId);
+
+      return exerciseId;
     });
   }
 
