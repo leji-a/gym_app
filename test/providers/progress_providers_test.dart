@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gym_app/providers/database_provider.dart';
 import 'package:gym_app/models/enums.dart';
 import 'package:gym_app/models/workout.dart';
 import 'package:gym_app/models/workout_detail.dart';
 import 'package:gym_app/models/workout_summary.dart';
+import 'package:gym_app/providers/database_provider.dart';
 import 'package:gym_app/providers/progress_provider.dart';
 import 'package:gym_app/providers/workout_providers.dart';
 import 'package:gym_app/repositories/routine_repository.dart';

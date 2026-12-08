@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Vista temporal para las secciones que se implementan en etapas posteriores.
+/// Ícono, título y mensaje centrados: se usa para estados vacíos y errores.
 class PlaceholderView extends StatelessWidget {
   const PlaceholderView({
     super.key,

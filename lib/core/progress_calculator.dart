@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:gym_app/core/number_format.dart';
 import 'package:gym_app/core/exercise_name.dart';
+import 'package:gym_app/core/number_format.dart';
 import 'package:gym_app/models/enums.dart';
 import 'package:gym_app/models/exercise_progress.dart';
 import 'package:gym_app/models/workout_detail.dart';

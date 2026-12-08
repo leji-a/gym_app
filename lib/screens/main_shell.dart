@@ -1,8 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:gym_app/screens/history_screen.dart';
 import 'package:gym_app/screens/home_screen.dart';
 import 'package:gym_app/screens/progress_screen.dart';
 import 'package:gym_app/screens/routines_screen.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Contenedor principal: muestra una de las cuatro secciones y la barra de
 /// navegación inferior.

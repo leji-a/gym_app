@@ -67,7 +67,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget _buildBody(List<WorkoutSummary> all) {
     final theme = Theme.of(context);
     final byDay = groupByDay(all);
-    final selected = _selectedDay;
+    // Si el día elegido se quedó sin entrenamientos (por ejemplo, se eliminó el
+    // último), se vuelve a mostrar todo.
+    final selected = byDay.containsKey(_selectedDay) ? _selectedDay : null;
     final visible = selected == null
         ? all
         : (byDay[selected] ?? const <WorkoutSummary>[]);

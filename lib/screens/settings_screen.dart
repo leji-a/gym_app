@@ -30,7 +30,7 @@ class SettingsScreen extends ConsumerWidget {
               showSelectedIcon: false,
               segments: [
                 for (final mode in AppThemeMode.values)
-                  ButtonSegment(value: mode, label: Text(_modeLabel(mode))),
+                  ButtonSegment(value: mode, label: Text(mode.label)),
               ],
               selected: {settings.mode},
               onSelectionChanged: (selection) =>
@@ -105,14 +105,6 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
-
-  static String _modeLabel(AppThemeMode mode) {
-    return switch (mode) {
-      AppThemeMode.light => 'Claro',
-      AppThemeMode.dark => 'Oscuro',
-      AppThemeMode.amoled => 'AMOLED',
-    };
-  }
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -158,6 +150,9 @@ class _AccentSwatch extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
+      label: accent.label,
+      onTap: onTap,
+      excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),

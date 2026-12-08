@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:gym_app/theme/theme_options.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Construye el [ThemeData] de la aplicación.
 ///

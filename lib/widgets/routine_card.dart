@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/core/exercise_format.dart';
+import 'package:gym_app/core/haptics.dart';
 import 'package:gym_app/models/routine_exercise.dart';
 import 'package:gym_app/models/routine_with_exercises.dart';
 import 'package:gym_app/providers/routine_providers.dart';
@@ -10,7 +11,6 @@ import 'package:gym_app/widgets/confirm_dialog.dart';
 import 'package:gym_app/widgets/routine_exercise_editor.dart';
 import 'package:gym_app/widgets/run_guarded.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:gym_app/core/haptics.dart';
 
 /// Tarjeta de una rutina: un encabezado que se toca para desplegarla y, al
 /// desplegarse, su contenido (lectura o edición en el mismo lugar).
