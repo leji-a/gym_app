@@ -25,6 +25,10 @@ Map<String, dynamic> decode(String json) {
   return jsonDecode(json) as Map<String, dynamic>;
 }
 
+Future<int> count(Database db, String sql) async {
+  return (await db.rawQuery(sql)).single['n'] as int;
+}
+
 List<dynamic> rowsOf(Map<String, dynamic> backup, String table) {
   return (backup['tables'] as Map<String, dynamic>)[table] as List<dynamic>;
 }
@@ -165,6 +169,157 @@ void main() {
       expect(await targetService.export(now: fixedNow), before);
     },
   );
+  test('exportar solo rutinas incluye únicamente esas tablas', () async {
+    final backup = decode(
+      await sourceService.export(scope: BackupScope.routines, now: fixedNow),
+    );
+
+    expect(backup['scope'], 'routines');
+    final tables = backup['tables'] as Map<String, dynamic>;
+    expect(tables.keys.toSet(), {'routines', 'routine_exercises'});
+    expect(rowsOf(backup, 'routine_exercises'), hasLength(2));
+  });
+
+  test('exportar solo entrenamientos incluye únicamente esas tablas', () async {
+    final backup = decode(
+      await sourceService.export(scope: BackupScope.workouts, now: fixedNow),
+    );
+
+    expect(backup['scope'], 'workouts');
+    final tables = backup['tables'] as Map<String, dynamic>;
+    expect(tables.keys.toSet(), {
+      'workouts',
+      'workout_exercises',
+      'workout_sets',
+    });
+    expect(rowsOf(backup, 'workouts'), hasLength(2));
+  });
+
+  test(
+    'inspect de un archivo parcial indica su alcance y su contenido',
+    () async {
+      final json = await sourceService.export(
+        scope: BackupScope.workouts,
+        now: fixedNow,
+      );
+
+      final summary = await targetService.inspect(json);
+
+      expect(summary.scope, BackupScope.workouts);
+      expect(summary.workouts, 2);
+      expect(summary.routines, 0);
+    },
+  );
+
+  test('importar solo rutinas no toca los entrenamientos', () async {
+    await RoutineRepository(target).createRoutine('Extra');
+    expect((await targetService.currentSummary()).routines, 2);
+    final json = await sourceService.export(
+      scope: BackupScope.routines,
+      now: fixedNow,
+    );
+
+    await targetService.restore(json);
+
+    final summary = await targetService.currentSummary();
+    expect(summary.routines, 1);
+    expect(summary.count('routine_exercises'), 2);
+    expect(summary.workouts, 3);
+    expect(summary.count('workout_sets'), 15);
+    // Los entrenamientos quedan sin vínculo con las rutinas, pero intactos.
+    expect(
+      await count(
+        target,
+        'SELECT COUNT(*) AS n FROM workouts WHERE routine_id IS NOT NULL',
+      ),
+      0,
+    );
+    expect(
+      await count(
+        target,
+        'SELECT COUNT(*) AS n FROM workout_exercises '
+        'WHERE routine_exercise_id IS NOT NULL',
+      ),
+      0,
+    );
+    expect(await target.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+  });
+
+  test('importar solo entrenamientos no toca las rutinas', () async {
+    final json = await sourceService.export(
+      scope: BackupScope.workouts,
+      now: fixedNow,
+    );
+
+    await targetService.restore(json);
+
+    final summary = await targetService.currentSummary();
+    expect(summary.workouts, 2);
+    expect(summary.count('workout_sets'), 10);
+    expect(summary.routines, 1);
+    expect(summary.count('routine_exercises'), 2);
+    expect(
+      await count(
+        target,
+        'SELECT COUNT(*) AS n FROM workouts WHERE routine_id IS NOT NULL',
+      ),
+      0,
+    );
+    expect(await target.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+  });
+
+  test('un archivo parcial con tablas de más se rechaza', () async {
+    final backup = decode(
+      await sourceService.export(scope: BackupScope.routines, now: fixedNow),
+    );
+    (backup['tables'] as Map<String, dynamic>)['workouts'] = <dynamic>[];
+
+    await expectLater(
+      targetService.inspect(jsonEncode(backup)),
+      throwsA(isA<BackupException>()),
+    );
+  });
+
+  test(
+    'un archivo sin "scope" (copia anterior) cuenta como completo',
+    () async {
+      final backup = decode(await sourceService.export(now: fixedNow));
+      backup.remove('scope');
+      final json = jsonEncode(backup);
+
+      expect((await targetService.inspect(json)).scope, BackupScope.all);
+
+      await targetService.restore(json);
+      expect((await targetService.currentSummary()).workouts, 2);
+    },
+  );
+
+  test('si falla una importación parcial, los datos quedan intactos', () async {
+    final backup = decode(
+      await sourceService.export(scope: BackupScope.routines, now: fixedNow),
+    );
+    final routines = rowsOf(backup, 'routines');
+    routines.add(routines.first);
+    final before = await targetService.export(now: fixedNow);
+
+    await expectLater(
+      targetService.restore(jsonEncode(backup)),
+      throwsA(isA<BackupException>()),
+    );
+
+    expect(await targetService.export(now: fixedNow), before);
+  });
+
+  test('backupFileName indica el alcance de la copia', () {
+    expect(
+      backupFileName(fixedNow, scope: BackupScope.routines),
+      'gym_app_rutinas_2026-12-08_0104.json',
+    );
+    expect(
+      backupFileName(fixedNow, scope: BackupScope.workouts),
+      'gym_app_entrenamientos_2026-12-08_0104.json',
+    );
+  });
 
   test('backupFileName arma el nombre con fecha y hora', () {
     expect(backupFileName(fixedNow), 'gym_app_2026-12-08_0104.json');

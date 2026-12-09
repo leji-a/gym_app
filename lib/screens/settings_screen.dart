@@ -59,8 +59,10 @@ class SettingsScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
-              'El archivo incluye tus rutinas y entrenamientos. El tema y el '
-              'color no se incluyen.',
+              'Podés exportar todo, solo las rutinas o solo los '
+              'entrenamientos. Al importar, la app detecta qué trae el '
+              'archivo y reemplaza solo eso. El tema y el color no se '
+              'incluyen.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -69,7 +71,7 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.upload_file_outlined),
             title: const Text('Exportar datos'),
-            subtitle: const Text('Guardar todos tus datos en un archivo'),
+            subtitle: const Text('Guardar tus datos en un archivo'),
             onTap: () => exportData(context, ref),
           ),
           ListTile(

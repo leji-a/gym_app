@@ -44,6 +44,14 @@ Future<void> pumpSettings(
   await tester.pumpAndSettle();
 }
 
+/// Toca "Exportar datos" y elige una opción de la hoja.
+Future<void> exportAs(WidgetTester tester, String option) async {
+  await tester.tap(find.text('Exportar datos'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(option));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late FakeBackupService service;
   late FakeBackupFileGateway gateway;
@@ -53,14 +61,14 @@ void main() {
     gateway = FakeBackupFileGateway();
   });
 
-  testWidgets('exportar guarda el archivo con el contenido y avisa', (
+  testWidgets('exportar todo guarda el archivo con el contenido y avisa', (
     tester,
   ) async {
     await pumpSettings(tester, service: service, gateway: gateway);
 
-    await tester.tap(find.text('Exportar datos'));
-    await tester.pumpAndSettle();
+    await exportAs(tester, 'Todo');
 
+    expect(service.exportedScope, BackupScope.all);
     expect(
       gateway.savedFileName,
       matches(RegExp(r'^gym_app_\d{4}-\d{2}-\d{2}_\d{4}\.json$')),
@@ -69,12 +77,45 @@ void main() {
     expect(find.text('Copia de seguridad guardada.'), findsOneWidget);
   });
 
-  testWidgets('si se cancela el guardado no se avisa nada', (tester) async {
-    gateway.saveResult = false;
+  testWidgets('exportar solo rutinas lo indica en el nombre del archivo', (
+    tester,
+  ) async {
+    await pumpSettings(tester, service: service, gateway: gateway);
+
+    await exportAs(tester, 'Solo rutinas');
+
+    expect(service.exportedScope, BackupScope.routines);
+    expect(gateway.savedFileName, startsWith('gym_app_rutinas_'));
+  });
+
+  testWidgets('exportar solo entrenamientos lo indica en el nombre', (
+    tester,
+  ) async {
+    await pumpSettings(tester, service: service, gateway: gateway);
+
+    await exportAs(tester, 'Solo entrenamientos');
+
+    expect(service.exportedScope, BackupScope.workouts);
+    expect(gateway.savedFileName, startsWith('gym_app_entrenamientos_'));
+  });
+
+  testWidgets('cerrar la hoja sin elegir no exporta nada', (tester) async {
     await pumpSettings(tester, service: service, gateway: gateway);
 
     await tester.tap(find.text('Exportar datos'));
     await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    expect(service.exportedScope, isNull);
+    expect(gateway.savedFileName, isNull);
+  });
+
+  testWidgets('si se cancela el guardado no se avisa nada', (tester) async {
+    gateway.saveResult = false;
+    await pumpSettings(tester, service: service, gateway: gateway);
+
+    await exportAs(tester, 'Todo');
 
     expect(find.text('Copia de seguridad guardada.'), findsNothing);
   });
@@ -98,6 +139,35 @@ void main() {
 
     expect(service.restoredJson, '{"x":1}');
     expect(find.text('Datos importados.'), findsOneWidget);
+  });
+
+  testWidgets('importar un archivo de rutinas aclara que no toca los '
+      'entrenamientos', (tester) async {
+    gateway.pickResult = utf8.encode('{"x":2}');
+    service.incoming = BackupSummary(
+      scope: BackupScope.routines,
+      rowCounts: const {'routines': 3, 'routine_exercises': 8},
+      exportedAt: DateTime(2026, 12, 1),
+    );
+    service.current = const BackupSummary(rowCounts: {'routines': 1});
+    await pumpSettings(tester, service: service, gateway: gateway);
+
+    await tester.tap(find.text('Importar datos'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Importar rutinas'), findsOneWidget);
+    expect(find.textContaining('3 rutinas'), findsOneWidget);
+    expect(find.textContaining('1 rutina'), findsOneWidget);
+    expect(
+      find.textContaining('Tus entrenamientos no se tocan'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Reemplazar'));
+    await tester.pumpAndSettle();
+
+    expect(service.restoredJson, '{"x":2}');
+    expect(find.text('Rutinas importadas.'), findsOneWidget);
   });
 
   testWidgets('un archivo inválido avisa y no pide reemplazar nada', (

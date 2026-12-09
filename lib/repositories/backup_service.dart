@@ -10,6 +10,25 @@ const String backupFormat = 'gym_app_backup';
 /// Versión del formato del archivo (no de la base de datos).
 const int backupFormatVersion = 1;
 
+/// Qué datos incluye un archivo de copia.
+enum BackupScope {
+  /// Todo: rutinas y entrenamientos.
+  all(null),
+
+  /// Solo las rutinas y sus ejercicios.
+  routines({'routines', 'routine_exercises'}),
+
+  /// Solo los entrenamientos, con sus ejercicios y series.
+  workouts({'workouts', 'workout_exercises', 'workout_sets'});
+
+  const BackupScope(this.tables);
+
+  /// Tablas que abarca; null significa todas.
+  final Set<String>? tables;
+
+  bool includes(String table) => tables?.contains(table) ?? true;
+}
+
 /// Problema con una copia de seguridad. El mensaje está pensado para
 /// mostrárselo a la persona.
 class BackupException implements Exception {
@@ -27,6 +46,7 @@ class BackupSummary {
     required this.rowCounts,
     this.exportedAt,
     this.appVersion,
+    this.scope = BackupScope.all,
   });
 
   /// Cantidad de filas por tabla.
@@ -34,31 +54,43 @@ class BackupSummary {
   final DateTime? exportedAt;
   final String? appVersion;
 
+  /// Qué datos trae el archivo.
+  final BackupScope scope;
+
   int count(String table) => rowCounts[table] ?? 0;
 
   int get workouts => count(Workout.table);
+  int get routines => count('routines');
 }
 
-/// Nombre sugerido para el archivo: `gym_app_2026-12-08_0104.json`.
-String backupFileName(DateTime now) {
+/// Nombre sugerido para el archivo: `gym_app_2026-12-08_0104.json`. Si es
+/// una copia parcial, el nombre lo indica (`gym_app_rutinas_...`).
+String backupFileName(DateTime now, {BackupScope scope = BackupScope.all}) {
   String two(int value) => value.toString().padLeft(2, '0');
-  return 'gym_app_${now.year}-${two(now.month)}-${two(now.day)}_'
+  final prefix = switch (scope) {
+    BackupScope.all => 'gym_app',
+    BackupScope.routines => 'gym_app_rutinas',
+    BackupScope.workouts => 'gym_app_entrenamientos',
+  };
+  return '${prefix}_${now.year}-${two(now.month)}-${two(now.day)}_'
       '${two(now.hour)}${two(now.minute)}.json';
 }
 
 class _ParsedBackup {
   _ParsedBackup({
+    required this.scope,
     required this.tables,
     required this.exportedAt,
     required this.appVersion,
   });
 
+  final BackupScope scope;
   final Map<String, List<Map<String, Object?>>> tables;
   final DateTime? exportedAt;
   final String? appVersion;
 }
 
-/// Exporta e importa todos los datos de la app como un archivo JSON.
+/// Exporta e importa los datos de la app como un archivo JSON.
 ///
 /// Trabaja con las tablas tal como están en la base, sin conocer cada modelo:
 /// si el esquema crece, las copias lo siguen automáticamente.
@@ -67,11 +99,15 @@ class BackupService {
 
   final Database _db;
 
-  /// Todos los datos como texto JSON.
-  Future<String> export({DateTime? now}) async {
+  /// Los datos indicados por [scope] como texto JSON.
+  Future<String> export({
+    BackupScope scope = BackupScope.all,
+    DateTime? now,
+  }) async {
     final tables = <String, Object?>{};
     await _db.transaction((txn) async {
       for (final name in await _userTables(txn)) {
+        if (!scope.includes(name)) continue;
         tables[name] = await txn.rawQuery('SELECT * FROM "$name"');
       }
     });
@@ -80,6 +116,7 @@ class BackupService {
       'format': backupFormat,
       'formatVersion': backupFormatVersion,
       'dbVersion': await _db.getVersion(),
+      'scope': scope.name,
       'exportedAt': (now ?? DateTime.now()).toIso8601String(),
       'appVersion': appVersion,
       'tables': tables,
@@ -90,6 +127,7 @@ class BackupService {
   Future<BackupSummary> inspect(String json) async {
     final parsed = await _parse(json);
     return BackupSummary(
+      scope: parsed.scope,
       rowCounts: {
         for (final entry in parsed.tables.entries)
           entry.key: entry.value.length,
@@ -112,7 +150,8 @@ class BackupService {
     return BackupSummary(rowCounts: counts);
   }
 
-  /// Reemplaza TODOS los datos actuales por los de [json].
+  /// Reemplaza los datos que trae [json] (todo, solo rutinas o solo
+  /// entrenamientos). Lo que el archivo no trae no se toca.
   ///
   /// Es todo o nada: si algo falla, los datos actuales quedan como estaban.
   Future<void> restore(String json) async {
@@ -135,6 +174,16 @@ class BackupService {
           }
         }
         await batch.commit(noResult: true);
+
+        if (parsed.scope != BackupScope.all) {
+          // Los ids de rutina del archivo pueden venir de otro teléfono: los
+          // entrenamientos se desvinculan de sus rutinas para no asociarlos
+          // a una equivocada. Conservan su nombre y todos sus datos.
+          await txn.execute('UPDATE workouts SET routine_id = NULL');
+          await txn.execute(
+            'UPDATE workout_exercises SET routine_exercise_id = NULL',
+          );
+        }
 
         final broken = await txn.rawQuery('PRAGMA foreign_key_check');
         if (broken.isNotEmpty) {
@@ -189,13 +238,27 @@ class BackupService {
       );
     }
 
+    // Los archivos anteriores no tienen "scope": eran copias completas.
+    final rawScope = decoded['scope'];
+    final BackupScope scope;
+    if (rawScope == null) {
+      scope = BackupScope.all;
+    } else {
+      final matches = BackupScope.values.where((s) => s.name == rawScope);
+      if (matches.isEmpty) throw invalid;
+      scope = matches.first;
+    }
+
     final rawTables = decoded['tables'];
     if (rawTables is! Map<String, dynamic>) throw invalid;
 
-    final currentTables = await _userTables(_db);
+    final expectedTables = [
+      for (final name in await _userTables(_db))
+        if (scope.includes(name)) name,
+    ];
     final sameTables =
-        rawTables.length == currentTables.length &&
-        currentTables.every(rawTables.containsKey);
+        rawTables.length == expectedTables.length &&
+        expectedTables.every(rawTables.containsKey);
     if (!sameTables) {
       throw const BackupException(
         'La copia no coincide con la estructura de datos de la app.',
@@ -203,7 +266,7 @@ class BackupService {
     }
 
     final tables = <String, List<Map<String, Object?>>>{};
-    for (final name in currentTables) {
+    for (final name in expectedTables) {
       final columns = (await _columnNames(_db, name)).toSet();
       final rawRows = rawTables[name];
       if (rawRows is! List) throw invalid;
@@ -231,6 +294,7 @@ class BackupService {
     final exportedAt = decoded['exportedAt'];
     final version = decoded['appVersion'];
     return _ParsedBackup(
+      scope: scope,
       tables: tables,
       exportedAt: exportedAt is String ? DateTime.tryParse(exportedAt) : null,
       appVersion: version is String ? version : null,

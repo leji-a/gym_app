@@ -9,36 +9,61 @@ import 'package:gym_app/providers/routines_ui_provider.dart';
 import 'package:gym_app/providers/workout_providers.dart';
 import 'package:gym_app/repositories/backup_service.dart';
 import 'package:gym_app/widgets/confirm_dialog.dart';
+import 'package:gym_app/widgets/export_scope_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Texto de confirmación antes de reemplazar los datos.
+/// Texto de confirmación antes de reemplazar datos. Cambia según lo que
+/// trae el archivo: todo, solo rutinas o solo entrenamientos.
 String describeImport({
   required BackupSummary current,
   required BackupSummary incoming,
 }) {
-  String workouts(int count) {
-    return count == 1 ? '1 entrenamiento' : '$count entrenamientos';
+  String count(int value, String one, String many) {
+    return value == 1 ? '1 $one' : '$value $many';
   }
+
+  String workouts(int value) => count(value, 'entrenamiento', 'entrenamientos');
+  String routines(int value) => count(value, 'rutina', 'rutinas');
 
   final date = incoming.exportedAt;
   final from = date == null ? '' : ', exportada el ${formatShortDate(date)}';
-  return 'Se van a reemplazar TODOS tus datos actuales '
-      '(${workouts(current.workouts)}) por los del archivo '
-      '(${workouts(incoming.workouts)}$from).\n\n'
+  const warning =
       'Esta acción no se puede deshacer. Si no tenés una copia de lo actual, '
       'cancelá y exportala primero.';
+
+  return switch (incoming.scope) {
+    BackupScope.all =>
+      'Se van a reemplazar TODOS tus datos actuales '
+          '(${workouts(current.workouts)}) por los del archivo '
+          '(${workouts(incoming.workouts)}$from).\n\n$warning',
+    BackupScope.routines =>
+      'Se van a reemplazar TODAS tus rutinas actuales '
+          '(${routines(current.routines)}) por las del archivo '
+          '(${routines(incoming.routines)}$from).\n\n'
+          'Tus entrenamientos no se tocan: conservan sus datos, pero dejan '
+          'de estar vinculados a una rutina.\n\n$warning',
+    BackupScope.workouts =>
+      'Se van a reemplazar TODOS tus entrenamientos actuales '
+          '(${workouts(current.workouts)}) por los del archivo '
+          '(${workouts(incoming.workouts)}$from).\n\n'
+          'Tus rutinas no se tocan. Los entrenamientos importados no quedan '
+          'vinculados a una rutina.\n\n$warning',
+  };
 }
 
-/// Guarda todos los datos en un archivo elegido por la persona.
+/// Pregunta qué exportar y lo guarda en un archivo elegido por la persona.
 Future<void> exportData(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
 
+  final scope = await pickExportScope(context);
+  if (scope == null || !context.mounted) return;
+
   try {
-    final json = await ref.read(backupServiceProvider).export();
+    final json = await ref.read(backupServiceProvider).export(scope: scope);
     final saved = await ref
         .read(backupFileGatewayProvider)
         .save(
-          fileName: backupFileName(DateTime.now()),
+          fileName: backupFileName(DateTime.now(), scope: scope),
           bytes: utf8.encode(json),
         );
     if (saved) {
@@ -53,7 +78,8 @@ Future<void> exportData(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Reemplaza todos los datos por los de un archivo elegido, con confirmación.
+/// Reemplaza los datos que trae un archivo elegido, con confirmación. La app
+/// detecta si el archivo trae todo, solo rutinas o solo entrenamientos.
 Future<void> importData(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   void say(String text) {
@@ -83,9 +109,14 @@ Future<void> importData(BuildContext context, WidgetRef ref) async {
   }
 
   if (!context.mounted) return;
+  final scope = incoming.scope;
   final confirmed = await showConfirmDialog(
     context,
-    title: 'Importar datos',
+    title: switch (scope) {
+      BackupScope.all => 'Importar datos',
+      BackupScope.routines => 'Importar rutinas',
+      BackupScope.workouts => 'Importar entrenamientos',
+    },
     message: describeImport(current: current, incoming: incoming),
     confirmLabel: 'Reemplazar',
   );
@@ -102,7 +133,11 @@ Future<void> importData(BuildContext context, WidgetRef ref) async {
   }
 
   _refreshAllData(ref);
-  say('Datos importados.');
+  say(switch (scope) {
+    BackupScope.all => 'Datos importados.',
+    BackupScope.routines => 'Rutinas importadas.',
+    BackupScope.workouts => 'Entrenamientos importados.',
+  });
 }
 
 /// Descarta lo que las pantallas tenían en memoria: ahora la base es otra.

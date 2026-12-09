@@ -2,6 +2,7 @@ import 'package:gym_app/repositories/backup_file_gateway.dart';
 import 'package:gym_app/repositories/backup_service.dart';
 
 /// Servicio de copias con respuestas fijas, sin base de datos.
+/// Servicio de copias con respuestas fijas, sin base de datos.
 class FakeBackupService implements BackupService {
   String json = '{"copia":"de prueba"}';
   BackupSummary incoming = BackupSummary(
@@ -11,9 +12,16 @@ class FakeBackupService implements BackupService {
   BackupSummary current = const BackupSummary(rowCounts: {'workouts': 2});
   Object? inspectError;
   String? restoredJson;
+  BackupScope? exportedScope;
 
   @override
-  Future<String> export({DateTime? now}) async => json;
+  Future<String> export({
+    BackupScope scope = BackupScope.all,
+    DateTime? now,
+  }) async {
+    exportedScope = scope;
+    return json;
+  }
 
   @override
   Future<BackupSummary> inspect(String json) async {
