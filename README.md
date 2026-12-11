@@ -192,24 +192,6 @@ app-armeabi-v7a-release.apk
 app-x86_64-release.apk
 ```
 
-### Generación con nombres personalizados
-
-El proyecto incluye un script para compilar y renombrar automáticamente los APK utilizando la versión definida en `pubspec.yaml`.
-
-Ejecutar:
-
-```bash
-./tool/build_apks.sh
-```
-
-Los archivos generados tendrán el siguiente formato:
-
-```text
-gym-app-v1.0.2-arm64-v8a-release.apk
-gym-app-v1.0.2-armeabi-v7a-release.apk
-gym-app-v1.0.2-x86_64-release.apk
-```
-
 ---
 
 ## Estructura del proyecto
@@ -227,32 +209,6 @@ lib/
 ├── app.dart        # Configuración de la aplicación
 └── main.dart       # Punto de entrada
 ```
-
----
-
-## Versionado
-
-El proyecto utiliza versionado semántico (Semantic Versioning).
-
-Formato:
-
-```text
-MAJOR.MINOR.PATCH
-```
-
-- **MAJOR:** cambios importantes o incompatibles.
-- **MINOR:** incorporación de nuevas funcionalidades.
-- **PATCH:** correcciones y mejoras menores.
-
-La versión se define en `pubspec.yaml`:
-
-```yaml
-version: 1.0.2
-```
-
-También debe coincidir con la versión declarada en `lib/core/app_info.dart`. Un test verifica que ambos valores estén sincronizados.
-
-Las versiones publicadas y sus respectivos cambios pueden consultarse en [GitHub Releases](../../releases).
 
 ---
 
