@@ -214,6 +214,12 @@ lib/
 
 ## Licencia
 
-El código fuente está disponible públicamente en GitHub, pero no se ha especificado una licencia de código abierto.
+Este proyecto está protegido por derechos de autor y se distribuye bajo una licencia All Rights Reserved.
 
-La publicación del repositorio no implica autorización para copiar, modificar o redistribuir el código. Los derechos de autor permanecen reservados al autor mientras no se indique lo contrario.
+El código fuente está disponible públicamente para su consulta, pero su publicación no concede permiso para copiarlo, modificarlo, redistribuirlo ni utilizarlo con fines comerciales sin autorización previa del titular de los derechos.
+
+Los archivos APK se proporcionan para uso personal. Su redistribución requiere autorización.
+
+Para conocer los términos completos, consultá el archivo LICENSE.
+
+Las dependencias y los recursos de terceros conservan sus respectivas licencias.
