@@ -4,10 +4,14 @@ import 'package:gym_app/models/workout_detail.dart';
 import 'package:gym_app/models/workout_set.dart';
 import 'package:gym_app/models/workout_summary.dart';
 import 'package:gym_app/providers/database_provider.dart';
+import 'package:gym_app/providers/exercise_settings_provider.dart';
 import 'package:gym_app/repositories/workout_repository.dart';
 
 final workoutRepositoryProvider = Provider<WorkoutRepository>(
-  (ref) => WorkoutRepository(ref.watch(databaseProvider)),
+  (ref) => WorkoutRepository(
+    ref.watch(databaseProvider),
+    defaults: () => ref.read(exerciseSettingsProvider),
+  ),
 );
 
 /// Resumen de todos los entrenamientos. Se actualiza solo cuando alguna

@@ -1,14 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/core/app_constants.dart';
 import 'package:gym_app/core/app_info.dart';
+import 'package:gym_app/core/number_format.dart';
+import 'package:gym_app/models/exercise_settings.dart';
+import 'package:gym_app/providers/exercise_settings_provider.dart';
 import 'package:gym_app/providers/theme_provider.dart';
 import 'package:gym_app/providers/workout_providers.dart';
 import 'package:gym_app/screens/backup_actions.dart';
 import 'package:gym_app/theme/theme_options.dart';
+import 'package:gym_app/widgets/number_stepper.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Configuración: tema, datos guardados, copia de seguridad y datos de la
-/// app.
+/// Configuración: tema, valores de los ejercicios, datos guardados, copia de
+/// seguridad y datos de la app.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -53,6 +57,7 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const _ExerciseSettingsSection(),
           const _SectionHeader('Datos'),
           const _DataSummary(),
           const _SectionHeader('Copia de seguridad'),
@@ -61,8 +66,8 @@ class SettingsScreen extends ConsumerWidget {
             child: Text(
               'Podés exportar todo, solo las rutinas o solo los '
               'entrenamientos. Al importar, la app detecta qué trae el '
-              'archivo y reemplaza solo eso. El tema y el color no se '
-              'incluyen.',
+              'archivo y reemplaza solo eso. El tema, el color y los valores '
+              'por defecto no se incluyen.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -180,6 +185,187 @@ class _AccentSwatch extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Incrementos de los botones + y −, y valores iniciales de un ejercicio
+/// nuevo.
+class _ExerciseSettingsSection extends ConsumerWidget {
+  const _ExerciseSettingsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(exerciseSettingsProvider);
+    final notifier = ref.read(exerciseSettingsProvider.notifier);
+    final theme = Theme.of(context);
+
+    Widget caption(String text) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        child: Text(
+          text,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionHeader('Botones + y −'),
+        caption('Cuánto suma o resta cada toque.'),
+        _StepSelector(
+          key: const ValueKey('step-weight'),
+          title: 'Peso',
+          options: weightStepOptions,
+          value: settings.weightStepKg,
+          format: (value) => '${formatNumber(value)} kg',
+          onSelected: (value) {
+            notifier.update(settings.copyWith(weightStepKg: value));
+          },
+        ),
+        _StepSelector(
+          key: const ValueKey('step-reps'),
+          title: 'Repeticiones',
+          options: repsStepOptions,
+          value: settings.repsStep,
+          format: formatNumber,
+          onSelected: (value) {
+            notifier.update(settings.copyWith(repsStep: value));
+          },
+        ),
+        _StepSelector(
+          key: const ValueKey('step-duration'),
+          title: 'Duración',
+          options: durationStepOptions,
+          value: settings.durationStepSeconds,
+          format: (value) => '${formatNumber(value)} s',
+          onSelected: (value) {
+            notifier.update(settings.copyWith(durationStepSeconds: value));
+          },
+        ),
+        _StepSelector(
+          key: const ValueKey('step-sets'),
+          title: 'Series',
+          options: setsStepOptions,
+          value: settings.setsStep,
+          format: formatNumber,
+          onSelected: (value) {
+            notifier.update(settings.copyWith(setsStep: value));
+          },
+        ),
+        const _SectionHeader('Ejercicio nuevo'),
+        caption(
+          'Con qué valores arranca un ejercicio que agregás. Los ejercicios '
+          'que ya tenés no cambian.',
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              NumberStepper(
+                key: const ValueKey('default-sets'),
+                label: 'Series',
+                value: settings.defaultSets.toDouble(),
+                step: settings.setsStep,
+                min: 1,
+                onChanged: (value) {
+                  if (value == null) return;
+                  notifier.update(
+                    settings.copyWith(defaultSets: value.round()),
+                  );
+                },
+              ),
+              NumberStepper(
+                key: const ValueKey('default-reps'),
+                label: 'Repeticiones',
+                value: settings.defaultReps.toDouble(),
+                step: settings.repsStep,
+                min: 1,
+                onChanged: (value) {
+                  if (value == null) return;
+                  notifier.update(
+                    settings.copyWith(defaultReps: value.round()),
+                  );
+                },
+              ),
+              NumberStepper(
+                key: const ValueKey('default-duration'),
+                label: 'Duración',
+                unit: 's',
+                value: settings.defaultDurationSeconds.toDouble(),
+                step: settings.durationStepSeconds,
+                min: 1,
+                onChanged: (value) {
+                  if (value == null) return;
+                  notifier.update(
+                    settings.copyWith(defaultDurationSeconds: value.round()),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+          child: TextButton.icon(
+            onPressed: notifier.reset,
+            icon: const Icon(Icons.restart_alt),
+            label: const Text('Restablecer valores'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Un incremento a elegir entre varias opciones.
+class _StepSelector extends StatelessWidget {
+  const _StepSelector({
+    super.key,
+    required this.title,
+    required this.options,
+    required this.value,
+    required this.format,
+    required this.onSelected,
+  });
+
+  final String title;
+  final List<double> options;
+  final double value;
+  final String Function(double value) format;
+  final ValueChanged<double> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.bodyLarge),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final option in options)
+                ChoiceChip(
+                  label: Text(format(option)),
+                  selected: option == value,
+                  onSelected: (_) => onSelected(option),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

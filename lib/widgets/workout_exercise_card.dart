@@ -1,4 +1,5 @@
 import 'package:gym_app/core/exercise_format.dart';
+import 'package:gym_app/models/exercise_settings.dart';
 import 'package:gym_app/models/workout_exercise.dart';
 import 'package:gym_app/models/workout_exercise_detail.dart';
 import 'package:gym_app/models/workout_set.dart';
@@ -27,6 +28,7 @@ class WorkoutExerciseCard extends StatelessWidget {
     required this.onAddSet,
     required this.onSkipExercise,
     required this.onReopenExercise,
+    this.settings = const ExerciseSettings(),
   });
 
   final WorkoutExerciseDetail detail;
@@ -46,6 +48,9 @@ class WorkoutExerciseCard extends StatelessWidget {
   final VoidCallback onAddSet;
   final VoidCallback onSkipExercise;
   final VoidCallback onReopenExercise;
+
+  /// Incrementos configurados; se pasan a cada serie.
+  final ExerciseSettings settings;
 
   @override
   Widget build(BuildContext context) {
@@ -169,6 +174,7 @@ class WorkoutExerciseCard extends StatelessWidget {
             onSkip: () => onSetSkip(set),
             onReopen: () => onSetReopen(set),
             onDelete: () => onSetDelete(set),
+            settings: settings,
           ),
         Wrap(
           spacing: 8,

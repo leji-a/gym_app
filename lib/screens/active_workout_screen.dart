@@ -3,6 +3,7 @@ import 'package:gym_app/core/haptics.dart';
 import 'package:gym_app/models/enums.dart';
 import 'package:gym_app/models/workout_detail.dart';
 import 'package:gym_app/models/workout_set.dart';
+import 'package:gym_app/providers/exercise_settings_provider.dart';
 import 'package:gym_app/providers/workout_providers.dart';
 import 'package:gym_app/widgets/add_item_field.dart';
 import 'package:gym_app/widgets/placeholder_view.dart';
@@ -116,6 +117,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       _expandedExerciseId = detail.nextPending?.exercise.id;
     }
     final currentSetId = _currentSet(detail)?.set.id;
+    final settings = ref.watch(exerciseSettingsProvider);
 
     return ReorderableListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -159,6 +161,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
             onReopenExercise: () {
               _run(() => _notifier.reopenExercise(detail.exercises[i].id));
             },
+            settings: settings,
           ),
       ],
     );

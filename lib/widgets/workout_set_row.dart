@@ -1,5 +1,5 @@
-import 'package:gym_app/core/app_constants.dart';
 import 'package:gym_app/models/enums.dart';
+import 'package:gym_app/models/exercise_settings.dart';
 import 'package:gym_app/models/workout_exercise.dart';
 import 'package:gym_app/models/workout_set.dart';
 import 'package:gym_app/widgets/number_stepper.dart';
@@ -21,6 +21,7 @@ class WorkoutSetRow extends StatelessWidget {
     required this.onSkip,
     required this.onReopen,
     required this.onDelete,
+    this.settings = const ExerciseSettings(),
   });
 
   final WorkoutExercise exercise;
@@ -34,6 +35,9 @@ class WorkoutSetRow extends StatelessWidget {
   final VoidCallback onSkip;
   final VoidCallback onReopen;
   final VoidCallback onDelete;
+
+  /// Incrementos configurados para los botones + y −.
+  final ExerciseSettings settings;
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +152,7 @@ class WorkoutSetRow extends StatelessWidget {
                       label: weightLabel,
                       unit: 'kg',
                       value: set.actualWeightKg,
-                      step: weightStepKg,
+                      step: settings.weightStepKg,
                       allowDecimals: true,
                       allowEmpty: true,
                       onChanged: (value) {
@@ -160,7 +164,7 @@ class WorkoutSetRow extends StatelessWidget {
                       key: const ValueKey('reps'),
                       label: 'Reps',
                       value: set.actualReps?.toDouble(),
-                      step: repsStep,
+                      step: settings.repsStep,
                       onChanged: (value) {
                         if (value == null) return;
                         onChanged(
@@ -174,7 +178,7 @@ class WorkoutSetRow extends StatelessWidget {
                       label: 'Tiempo',
                       unit: 's',
                       value: set.actualDurationSeconds?.toDouble(),
-                      step: durationStepSeconds,
+                      step: settings.durationStepSeconds,
                       onChanged: (value) {
                         if (value == null) return;
                         onChanged(

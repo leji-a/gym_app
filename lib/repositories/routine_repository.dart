@@ -1,6 +1,6 @@
-import 'package:gym_app/core/app_constants.dart';
 import 'package:gym_app/core/validation_exception.dart';
 import 'package:gym_app/models/enums.dart';
+import 'package:gym_app/models/exercise_settings.dart';
 import 'package:gym_app/models/routine.dart';
 import 'package:gym_app/models/routine_exercise.dart';
 import 'package:gym_app/models/routine_with_exercises.dart';
@@ -11,11 +11,19 @@ import 'package:sqflite/sqflite.dart';
 /// Toda la escritura ocurre dentro de transacciones: o se aplican todos los
 /// pasos de una operación, o ninguno.
 class RoutineRepository {
-  RoutineRepository(this._db, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  RoutineRepository(
+    this._db, {
+    DateTime Function()? clock,
+    ExerciseSettings Function()? defaults,
+  }) : _clock = clock ?? DateTime.now,
+       _defaults = defaults ?? (() => const ExerciseSettings());
 
   final Database _db;
   final DateTime Function() _clock;
+
+  /// Valores iniciales de un ejercicio nuevo (se leen cada vez, así un
+  /// cambio en Configuración se aplica sin reiniciar).
+  final ExerciseSettings Function() _defaults;
 
   /// Devuelve todas las rutinas con sus ejercicios, en orden.
   Future<List<RoutineWithExercises>> getAll() {
@@ -103,6 +111,8 @@ class RoutineRepository {
       'El nombre del ejercicio no puede estar vacío.',
     );
 
+    final defaults = _defaults();
+
     return _db.transaction((txn) async {
       final rows = await txn.rawQuery(
         'SELECT COALESCE(MAX(position), -1) + 1 AS next '
@@ -114,8 +124,8 @@ class RoutineRepository {
         name: cleanName,
         position: Sqflite.firstIntValue(rows)!,
         measurementType: MeasurementType.reps,
-        targetSets: defaultTargetSets,
-        targetReps: defaultTargetReps,
+        targetSets: defaults.defaultSets,
+        targetReps: defaults.defaultReps,
       );
       final id = await txn.insert(RoutineExercise.table, exercise.toMap());
       await _touchRoutine(txn, routineId);

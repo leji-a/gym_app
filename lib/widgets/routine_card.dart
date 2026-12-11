@@ -3,6 +3,7 @@ import 'package:gym_app/core/exercise_format.dart';
 import 'package:gym_app/core/haptics.dart';
 import 'package:gym_app/models/routine_exercise.dart';
 import 'package:gym_app/models/routine_with_exercises.dart';
+import 'package:gym_app/providers/exercise_settings_provider.dart';
 import 'package:gym_app/providers/routine_providers.dart';
 import 'package:gym_app/providers/routines_ui_provider.dart';
 import 'package:gym_app/screens/workout_launcher.dart';
@@ -281,6 +282,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
     final theme = Theme.of(context);
     final item = widget.item;
     final notifier = ref.read(routinesProvider.notifier);
+    final settings = ref.watch(exerciseSettingsProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -347,6 +349,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
                   runGuarded(context, () => notifier.updateExercise(updated));
                 },
                 onDelete: () => _confirmDeleteExercise(item.exercises[i]),
+                settings: settings,
               ),
           ],
         ),

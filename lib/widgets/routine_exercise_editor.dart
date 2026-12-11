@@ -1,6 +1,6 @@
-import 'package:gym_app/core/app_constants.dart';
 import 'package:gym_app/core/exercise_format.dart';
 import 'package:gym_app/models/enums.dart';
+import 'package:gym_app/models/exercise_settings.dart';
 import 'package:gym_app/models/routine_exercise.dart';
 import 'package:gym_app/widgets/number_stepper.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +22,7 @@ class RoutineExerciseEditor extends StatefulWidget {
     required this.onToggleExpanded,
     required this.onChanged,
     required this.onDelete,
+    this.settings = const ExerciseSettings(),
   });
 
   final RoutineExercise exercise;
@@ -32,6 +33,9 @@ class RoutineExerciseEditor extends StatefulWidget {
   final VoidCallback onToggleExpanded;
   final ValueChanged<RoutineExercise> onChanged;
   final VoidCallback onDelete;
+
+  /// Incrementos y valores iniciales configurados.
+  final ExerciseSettings settings;
 
   @override
   State<RoutineExerciseEditor> createState() => _RoutineExerciseEditorState();
@@ -106,7 +110,8 @@ class _RoutineExerciseEditorState extends State<RoutineExerciseEditor> {
           measurementType: type,
           targetReps: () => null,
           targetDurationSeconds: () =>
-              exercise.targetDurationSeconds ?? defaultTargetDurationSeconds,
+              exercise.targetDurationSeconds ??
+              widget.settings.defaultDurationSeconds,
         ),
       );
     } else {
@@ -114,7 +119,7 @@ class _RoutineExerciseEditorState extends State<RoutineExerciseEditor> {
         exercise.copyWith(
           measurementType: type,
           targetDurationSeconds: () => null,
-          targetReps: () => exercise.targetReps ?? defaultTargetReps,
+          targetReps: () => exercise.targetReps ?? widget.settings.defaultReps,
         ),
       );
     }
@@ -236,7 +241,7 @@ class _RoutineExerciseEditorState extends State<RoutineExerciseEditor> {
               key: const ValueKey('sets'),
               label: 'Series',
               value: exercise.targetSets.toDouble(),
-              step: setsStep,
+              step: widget.settings.setsStep,
               min: 1,
               onChanged: (value) {
                 if (value == null) return;
@@ -250,7 +255,7 @@ class _RoutineExerciseEditorState extends State<RoutineExerciseEditor> {
                 key: const ValueKey('reps'),
                 label: 'Reps',
                 value: exercise.targetReps?.toDouble(),
-                step: repsStep,
+                step: widget.settings.repsStep,
                 min: 1,
                 onChanged: (value) {
                   widget.onChanged(
@@ -264,7 +269,7 @@ class _RoutineExerciseEditorState extends State<RoutineExerciseEditor> {
                 label: 'Duración',
                 unit: 's',
                 value: exercise.targetDurationSeconds?.toDouble(),
-                step: durationStepSeconds,
+                step: widget.settings.durationStepSeconds,
                 min: 1,
                 onChanged: (value) {
                   widget.onChanged(
@@ -279,7 +284,7 @@ class _RoutineExerciseEditorState extends State<RoutineExerciseEditor> {
               label: 'Peso',
               unit: 'kg',
               value: exercise.targetWeightKg,
-              step: weightStepKg,
+              step: widget.settings.weightStepKg,
               allowDecimals: true,
               allowEmpty: true,
               onChanged: (value) {

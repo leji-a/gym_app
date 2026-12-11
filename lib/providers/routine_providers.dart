@@ -2,11 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/models/routine_exercise.dart';
 import 'package:gym_app/models/routine_with_exercises.dart';
 import 'package:gym_app/providers/database_provider.dart';
+import 'package:gym_app/providers/exercise_settings_provider.dart';
 import 'package:gym_app/repositories/routine_repository.dart';
 
-final routineRepositoryProvider = Provider<RoutineRepository>((ref) {
-  return RoutineRepository(ref.watch(databaseProvider));
-});
+final routineRepositoryProvider = Provider<RoutineRepository>(
+  (ref) => RoutineRepository(
+    ref.watch(databaseProvider),
+    defaults: () => ref.read(exerciseSettingsProvider),
+  ),
+);
 
 /// Lista de rutinas con sus ejercicios.
 final routinesProvider =

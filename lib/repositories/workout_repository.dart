@@ -1,6 +1,6 @@
-import 'package:gym_app/core/app_constants.dart';
 import 'package:gym_app/core/validation_exception.dart';
 import 'package:gym_app/models/enums.dart';
+import 'package:gym_app/models/exercise_settings.dart';
 import 'package:gym_app/models/routine_exercise.dart';
 import 'package:gym_app/models/workout.dart';
 import 'package:gym_app/models/workout_detail.dart';
@@ -15,11 +15,16 @@ import 'package:sqflite/sqflite.dart';
 /// Cada operación de escritura es una transacción y se guarda al instante:
 /// no existe un paso de "guardar" ni de "finalizar".
 class WorkoutRepository {
-  WorkoutRepository(this._db, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  WorkoutRepository(
+    this._db, {
+    DateTime Function()? clock,
+    ExerciseSettings Function()? defaults,
+  }) : _clock = clock ?? DateTime.now,
+       _defaults = defaults ?? (() => const ExerciseSettings());
 
   final Database _db;
   final DateTime Function() _clock;
+  final ExerciseSettings Function() _defaults;
 
   // --- Lectura ---
 
@@ -328,6 +333,7 @@ ORDER BY w.started_at DESC, w.id DESC
         'El nombre del ejercicio no puede estar vacío.',
       );
     }
+    final defaults = _defaults();
 
     return _db.transaction((txn) async {
       final workoutRows = await txn.query(
@@ -353,7 +359,7 @@ ORDER BY w.started_at DESC, w.id DESC
           position: Sqflite.firstIntValue(nextRows)!,
           measurementType: MeasurementType.reps,
           targetSets: 1,
-          targetReps: defaultTargetReps,
+          targetReps: defaults.defaultReps,
         ).toMap(),
       );
       await txn.insert(
@@ -361,7 +367,7 @@ ORDER BY w.started_at DESC, w.id DESC
         WorkoutSet(
           workoutExerciseId: exerciseId,
           setNumber: 1,
-          actualReps: defaultTargetReps,
+          actualReps: defaults.defaultReps,
         ).toMap(),
       );
       await _touchWorkout(txn, workoutId);
